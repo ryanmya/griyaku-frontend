@@ -1,13 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* @import "@fontsource-variable/geist"; */
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/sora";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: "Sora Variable", sans-serif;
   --font-sans: "Inter Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -40,6 +40,12 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  /* Griyaku extras */
+  --color-price: var(--price);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,38 +56,46 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.153 0.006 107.1);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.153 0.006 107.1);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.153 0.006 107.1);
-  --primary: oklch(0.555 0.163 48.998);
-  --primary-foreground: oklch(0.987 0.022 95.277);
-  --secondary: #1d3b63;
-  --secondary-foreground: oklch(1 0 0);
-  --muted: oklch(0.966 0.005 106.5);
-  --muted-foreground: oklch(0.58 0.031 107.3);
-  --accent: oklch(0.966 0.005 106.5);
-  --accent-foreground: oklch(0.228 0.013 107.4);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.93 0.007 106.5);
-  --input: oklch(0.93 0.007 106.5);
-  --ring: oklch(0.737 0.021 106.9);
-  --chart-1: oklch(0.879 0.169 91.605);
-  --chart-2: oklch(0.769 0.188 70.08);
-  --chart-3: oklch(0.666 0.179 58.318);
-  --chart-4: oklch(0.555 0.163 48.998);
-  --chart-5: oklch(0.473 0.137 46.201);
-  --radius: 0.875rem;
-  --sidebar: oklch(0.988 0.003 106.5);
-  --sidebar-foreground: oklch(0.153 0.006 107.1);
-  --sidebar-primary: oklch(0.666 0.179 58.318);
-  --sidebar-primary-foreground: oklch(0.987 0.022 95.277);
-  --sidebar-accent: oklch(0.966 0.005 106.5);
-  --sidebar-accent-foreground: oklch(0.228 0.013 107.4);
-  --sidebar-border: oklch(0.93 0.007 106.5);
-  --sidebar-ring: oklch(0.737 0.021 106.9);
+  /* Griyaku · Direction C "Siang" */
+  --background: #ffffff; /* White */
+  --foreground: #15171c; /* Ink */
+  --card: #f7f7f5; /* Paper */
+  --card-foreground: #15171c;
+  --popover: #ffffff;
+  --popover-foreground: #15171c;
+  --primary: #f4b23e; /* Marigold · CTA, selected, pins */
+  --primary-foreground: #15171c;
+  --secondary: #15171c; /* Ink · dark pills */
+  --secondary-foreground: #ffffff;
+  --muted: #efefec; /* Mist · inputs, hover, chips */
+  --muted-foreground: #5d636e; /* Slate · secondary text */
+  --accent: #fdf1da; /* Marigold tint · peak dates, active nav */
+  --accent-foreground: #8a5a00; /* Amber text */
+  --destructive: #b42318; /* Red · Dibatalkan, errors */
+  --border: #e2e2dd; /* Line */
+  --input: #e2e2dd;
+  --ring: #f4b23e;
+
+  --price: #8a5a00; /* Amber text · prices */
+  --info: #1f4fa8; /* Blue · Menunggu Konfirmasi */
+  --info-foreground: #ffffff;
+  --success: #17784a; /* Green · Diproses / Dikonfirmasi */
+  --success-foreground: #ffffff;
+
+  --chart-1: #f4b23e;
+  --chart-2: #e2e2dd;
+  --chart-3: #8a5a00;
+  --chart-4: #1f4fa8;
+  --chart-5: #17784a;
+  --radius: 0.875rem; /* 14px · inputs; cards use rounded-3xl (~24px), buttons rounded-full */
+  --sidebar: #f7f7f5;
+  --sidebar-foreground: #15171c;
+  --sidebar-primary: #f4b23e;
+  --sidebar-primary-foreground: #15171c;
+  --sidebar-accent: #fdf1da;
+  --sidebar-accent-foreground: #8a5a00;
+  --sidebar-border: #e2e2dd;
+  --sidebar-ring: #f4b23e;
 }
 
 .dark {
@@ -127,5 +141,11 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight;
   }
 }
