@@ -2,6 +2,7 @@ import { z } from "zod"
 
 const envSchema = z.object({
   VITE_API_URL: z.url(),
+  VITE_GOOGLE_CLIENT_ID: z.string().optional(),
 })
 
 const parsed = envSchema.safeParse(import.meta.env)
