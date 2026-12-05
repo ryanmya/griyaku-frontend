@@ -15,7 +15,7 @@ export default function ComponentsPage() {
   if (!data.length) return <div>No items yet.</div>
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 p-8">
       <h1 className="text-3xl font-bold">Components</h1>
       <ButtonsShowcase />
       <StatusBadgesShowcase />
