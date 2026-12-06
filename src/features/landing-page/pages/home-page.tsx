@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
+import { useNavigate } from "react-router"
 import { useLandingHome } from "../hooks/use-landing-home"
 import type { LandingStay } from "../schemas"
+import { paths } from "@/lib/paths"
 
 type IconName =
   | "search"
@@ -284,6 +286,7 @@ function StayCarousel({
 export default function HomePage() {
   const isLoggedIn = false
   const accountLabel = isLoggedIn ? "You" : "Log in"
+  const navigate = useNavigate()
   const [selectedCategory, setSelectedCategory] = useState("All")
   const [activeNavigation, setActiveNavigation] = useState("Explore")
   const [searchOpen, setSearchOpen] = useState(false)
@@ -292,6 +295,15 @@ export default function HomePage() {
   const [checkOut, setCheckOut] = useState("")
   const [guestCount, setGuestCount] = useState(1)
   const { data, isPending, isError, error } = useLandingHome()
+
+  const handleAccountClick = () => {
+    if (!isLoggedIn) {
+      navigate(paths.login)
+      return
+    }
+
+    setActiveNavigation("Account")
+  }
 
   if (isPending) {
     return <p className="p-6 text-sm text-muted-foreground">Loading home page...</p>
@@ -440,7 +452,7 @@ export default function HomePage() {
             type="button"
             aria-label={accountLabel}
             aria-current={activeNavigation === "Account" ? "page" : undefined}
-            onClick={() => setActiveNavigation("Account")}
+            onClick={handleAccountClick}
             className="hidden size-10 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted lg:grid"
           >
             <Icon name="profile" className="size-5" />
@@ -512,6 +524,10 @@ export default function HomePage() {
               aria-current={selected ? "page" : undefined}
               aria-expanded={icon === "search" ? searchOpen : undefined}
               onClick={() => {
+                if (icon === "profile" && !isLoggedIn) {
+                  navigate(paths.login)
+                  return
+                }
                 setActiveNavigation(label)
                 if (icon === "search") setSearchOpen(true)
               }}
