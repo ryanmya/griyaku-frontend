@@ -12,8 +12,15 @@ export const authRoutes: RouteObject[] = [
   {
     path: paths.hostLogin,
     lazy: async () => {
-      const module = await import("./pages/login-page")
-      return { Component: module.HostLoginPage }
+      const module = await import("./pages/host-login-page")
+      return { Component: module.default }
+    },
+  },
+  {
+    path: paths.verifyEmail,
+    lazy: async () => {
+      const module = await import("./pages/complete-sign-up-page")
+      return { Component: module.default }
     },
   },
 ]

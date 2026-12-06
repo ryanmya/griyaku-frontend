@@ -5,7 +5,12 @@ import { toast } from "sonner"
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (e) => toast.error(e.message) }),
-  mutationCache: new MutationCache({ onError: (e) => toast.error(e.message) }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _onMutateResult, mutation) => {
+      if (mutation.meta?.suppressGlobalErrorToast) return
+      toast.error(error.message)
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 60_000,

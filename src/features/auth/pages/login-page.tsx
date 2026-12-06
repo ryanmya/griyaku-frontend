@@ -1,176 +1,137 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
+import axios from "axios"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-import { Link } from "react-router"
-import { z } from "zod"
-import { env } from "@/lib/env"
+import { Link, useNavigate } from "react-router"
 import { paths } from "@/lib/paths"
+import { AuthFeedbackMessage } from "../components/auth-feedback-message"
+import { GoogleSignInButton } from "../components/google-sign-in-button"
+import { useAuthMutations } from "../hooks/use-auth-mutations"
+import { createAuthFormSchema, type AuthMode, type AuthFormValues } from "../schemas"
 
-type GoogleCredentialResponse = {
-  credential: string
-  clientId?: string
-  select_by?: string
-}
-
-type GoogleIdentityServices = {
-  accounts: {
-    id: {
-      initialize: (options: {
-        client_id: string
-        use_fedcm_for_prompt?: boolean
-        callback: (response: GoogleCredentialResponse) => void
-        error_callback?: (error: { type: string }) => void
-      }) => void
-      renderButton: (
-        parent: HTMLElement,
-        options: {
-          theme: "outline"
-          size: "large"
-          shape: "pill"
-          text: "continue_with"
-          width: number
-          locale: "en"
-        },
-      ) => void
-    }
-  }
-}
-
-declare global {
-  interface Window {
-    google?: GoogleIdentityServices
-  }
-}
-
-let googleScriptPromise: Promise<void> | undefined
-
-function loadGoogleIdentityServices() {
-  if (window.google?.accounts.id) {
-    return Promise.resolve()
-  }
-
-  if (!googleScriptPromise) {
-    googleScriptPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script")
-      script.src = "https://accounts.google.com/gsi/client"
-      script.async = true
-      script.onload = () => resolve()
-      script.onerror = () => {
-        googleScriptPromise = undefined
-        reject(new Error("Failed to load Google Identity Services"))
-      }
-      document.head.appendChild(script)
-    })
-  }
-
-  return googleScriptPromise
-}
-
-const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, "Email is required")
-    .pipe(z.email("Enter a valid email address")),
-  password: z.string().min(1, "Password is required"),
-})
-
-type LoginFormValues = z.infer<typeof loginSchema>
-
-function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "host" }) {
-  const [message, setMessage] = useState("")
-  const googleButtonRef = useRef<HTMLDivElement>(null)
+export function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "host" }) {
+  const [mode, setMode] = useState<AuthMode>("login")
+  const [formMessage, setFormMessage] = useState<{
+    text: string
+    type: "success" | "error"
+  } | null>(null)
+  const navigate = useNavigate()
   const isHost = accountType === "host"
+  const { signIn, isSigningIn, signUp, isSigningUp, signInWithGoogle, isGoogleSigningIn } =
+    useAuthMutations()
+  const authPending = isSigningIn || isSigningUp
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
+    clearErrors,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<AuthFormValues>({
+    resolver: zodResolver(createAuthFormSchema(mode)),
   })
-
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
-    if (!clientId) {
-      setMessage("Google sign-in is unavailable. Configure VITE_GOOGLE_CLIENT_ID.")
-      return
-    }
-
-    let active = true
-    let handleResize: (() => void) | undefined
-
-    loadGoogleIdentityServices()
-      .then(() => {
-        if (!active) return
-
-        const button = googleButtonRef.current
-        const googleIdentity = window.google?.accounts.id
-
-        if (!button || !googleIdentity) {
-          throw new Error("Google Identity Services did not initialize")
-        }
-
-        googleIdentity.initialize({
-          client_id: clientId,
-          use_fedcm_for_prompt: false,
-          callback: (response) => {
-            console.log("Google sign-in response received:", response)
-            if (response.credential) {
-              setMessage("Google sign-in response received. Check the browser console.")
-            }
-          },
-          error_callback: (error) => {
-            console.error("Google Auth Error Callback:", error)
-          },
-        })
-
-        const renderResponsiveButton = () => {
-          const measuredWidth = Math.floor(button.getBoundingClientRect().width)
-          const width = Math.max(120, Math.min(measuredWidth, 400))
-          button.replaceChildren()
-          googleIdentity.renderButton(button, {
-            theme: "outline",
-            size: "large",
-            shape: "pill",
-            text: "continue_with",
-            width,
-            locale: "en",
-          })
-        }
-
-        renderResponsiveButton()
-        handleResize = renderResponsiveButton
-        window.addEventListener("resize", handleResize)
-      })
-      .catch((error: unknown) => {
-        if (!active) return
-        console.error("Google Identity Services failed to load:", error)
-        setMessage("Google sign-in could not be loaded. Please try again later.")
-      })
-
-    return () => {
-      active = false
-      if (handleResize) {
-        window.removeEventListener("resize", handleResize)
-      }
-    }
-  }, [])
 
   return (
     <main className="flex min-h-[65svh] items-center justify-center px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-border bg-background p-6 shadow-sm sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight">
-          {isHost ? "Log in or sign up as a host" : "Log in or sign up"}
+          {mode === "login"
+            ? isHost
+              ? "Log in as a host"
+              : "Log in"
+            : isHost
+              ? "Sign up as a host"
+              : "Sign up"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Continue with your email and password.
+          {mode === "login"
+            ? "Continue with your email and password."
+            : "Create an account with your email."}
         </p>
 
+        <div
+          className="mt-6 grid grid-cols-2 rounded-full bg-muted p-1"
+          role="group"
+          aria-label="Choose login or sign up"
+        >
+          {(["login", "signup"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              disabled={isSubmitting || authPending || isGoogleSigningIn}
+              aria-pressed={mode === tab}
+              className={`h-9 rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                mode === tab
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                setMode(tab)
+                clearErrors()
+                setFormMessage(null)
+              }}
+            >
+              {tab === "login" ? "Log in" : "Sign up"}
+            </button>
+          ))}
+        </div>
+
+        {formMessage && (
+          <AuthFeedbackMessage
+            message={formMessage.text}
+            type={formMessage.type}
+            className="mt-4"
+          />
+        )}
+
         <form
-          className="mt-6 space-y-4"
+          className="mt-4 space-y-4"
           noValidate
-          onSubmit={handleSubmit(() => {
-            setMessage("Email sign-in is not connected yet.")
+          onSubmit={handleSubmit(async (values) => {
+            if (mode === "login") {
+              const password = values.password
+              if (!password) return
+
+              setFormMessage(null)
+              try {
+                await signIn({
+                  email: values.email,
+                  password,
+                })
+                navigate(paths.home, { replace: true })
+              } catch (error: unknown) {
+                console.error("Email sign-in request failed:", error)
+                const errorMessage = axios.isAxiosError<{ message?: string }>(error)
+                  ? error.response?.data?.message
+                  : undefined
+                setFormMessage({
+                  text: errorMessage || "Email sign-in failed. Please check your credentials.",
+                  type: "error",
+                })
+              }
+              return
+            }
+
+            setFormMessage(null)
+            try {
+              await signUp({
+                email: values.email,
+                role: isHost ? "TENANT" : "USER",
+              })
+              reset()
+              setFormMessage({
+                text: "Sign-up request sent successfully. Check your email to continue.",
+                type: "success",
+              })
+            } catch (error: unknown) {
+              console.error("Email sign-up request failed:", error)
+              const errorMessage = axios.isAxiosError<{ message?: string }>(error)
+                ? error.response?.data?.message
+                : undefined
+              setFormMessage({
+                text: errorMessage || "Email sign-up failed. Please try again.",
+                type: "error",
+              })
+            }
           })}
         >
           <label className="grid gap-1.5 text-sm font-medium">
@@ -191,29 +152,61 @@ function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "h
             )}
           </label>
 
-          <label className="grid gap-1.5 text-sm font-medium">
-            Password
-            <input
-              {...register("password")}
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? "password-error" : undefined}
-              className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-            />
-            {errors.password && (
-              <span id="password-error" className="text-xs font-normal text-destructive">
-                {errors.password.message}
-              </span>
-            )}
-          </label>
+          {mode === "login" && (
+            <label className="grid gap-1.5 text-sm font-medium">
+              Password
+              <input
+                {...register("password")}
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "password-error" : undefined}
+                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+              />
+              {errors.password && (
+                <span id="password-error" className="text-xs font-normal text-destructive">
+                  {errors.password.message}
+                </span>
+              )}
+            </label>
+          )}
 
           <button
             type="submit"
-            className="h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
+            disabled={isSubmitting || authPending || isGoogleSigningIn}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Continue
+            {isSubmitting && (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="size-4 animate-spin"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="9"
+                  stroke="currentColor"
+                  strokeOpacity=".25"
+                  strokeWidth="3"
+                />
+                <path
+                  d="M21 12a9 9 0 0 0-9-9"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeWidth="3"
+                />
+              </svg>
+            )}
+            {isSubmitting
+              ? mode === "login"
+                ? "Logging in..."
+                : "Signing up..."
+              : mode === "login"
+                ? "Log in"
+                : "Sign up"}
           </button>
         </form>
 
@@ -223,16 +216,15 @@ function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "h
           <span className="h-px flex-1 bg-border" />
         </div>
 
-        <div
-          ref={googleButtonRef}
-          className="flex h-11 w-full min-w-0 items-center justify-center"
+        <GoogleSignInButton
+          disabled={isSubmitting || authPending}
+          isLoading={isGoogleSigningIn}
+          onCredential={async (response) => {
+            const backendResponse = await signInWithGoogle(response)
+            console.log("Google backend response:", backendResponse.status, backendResponse.data)
+            navigate(paths.home, { replace: true })
+          }}
         />
-
-        {message && (
-          <p role="status" className="mt-4 text-center text-sm text-muted-foreground">
-            {message}
-          </p>
-        )}
 
         <Link
           to={paths.home}
@@ -246,7 +238,11 @@ function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "h
             to={isHost ? paths.login : paths.hostLogin}
             className="font-semibold text-foreground underline-offset-4 hover:underline"
           >
-            {isHost ? "Log in as a guest" : "Become a host?"}
+            {isHost
+              ? mode === "signup"
+                ? "Sign up as a guest"
+                : "Log in as a guest"
+              : "Become a host?"}
           </Link>
         </p>
       </section>
@@ -255,7 +251,3 @@ function LoginPage({ accountType = "customer" }: { accountType?: "customer" | "h
 }
 
 export default LoginPage
-
-export function HostLoginPage() {
-  return <LoginPage accountType="host" />
-}

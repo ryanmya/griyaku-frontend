@@ -219,7 +219,9 @@ function StayCarousel({
               role="img"
               aria-label={`Preview photo of ${stay.name}`}
               className={`relative overflow-hidden ${
-                size === "small" ? "aspect-[1.3] rounded-xl" : "aspect-[1.2] rounded-2xl"
+                size === "small"
+                  ? "aspect-[1.3] rounded-xl"
+                  : "aspect-[1.4] rounded-2xl sm:aspect-[1.2]"
               }`}
               style={{ backgroundColor: stay.placeholderColor }}
             >

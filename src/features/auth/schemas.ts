@@ -1,0 +1,32 @@
+import { z } from "zod"
+
+export type AuthMode = "login" | "signup"
+
+export const createAuthFormSchema = (mode: AuthMode) =>
+  z
+    .object({
+      email: z
+        .string()
+        .trim()
+        .min(1, "Email is required")
+        .pipe(z.email("Enter a valid email address")),
+      password: z.string().optional(),
+    })
+    .superRefine((values, context) => {
+      if (mode === "login" && !values.password) {
+        context.addIssue({
+          code: "custom",
+          message: "Password is required",
+          path: ["password"],
+        })
+      }
+    })
+
+export type AuthFormValues = z.infer<ReturnType<typeof createAuthFormSchema>>
+
+export const completeSignUpSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  password: z.string().min(1, "Password is required"),
+})
+
+export type CompleteSignUpFormValues = z.infer<typeof completeSignUpSchema>

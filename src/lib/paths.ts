@@ -1,6 +1,7 @@
 export const paths = {
   home: "/",
   login: "/login",
-  hostLogin: "/host/login",
+  hostLogin: "/login-host",
+  verifyEmail: "/verify-email",
   components: "/components",
 } as const
