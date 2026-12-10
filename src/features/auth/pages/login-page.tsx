@@ -2,8 +2,9 @@ import { useState } from "react"
 import axios from "axios"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-import { Link, useNavigate } from "react-router"
+import { Link, Navigate, useNavigate } from "react-router"
 import { paths } from "@/lib/paths"
+import { useAuthStore } from "@/lib/auth"
 import { AuthFeedbackMessage } from "../components/auth-feedback-message"
 import { GoogleSignInButton } from "../components/google-sign-in-button"
 import { useAuthMutations } from "../hooks/use-auth-mutations"
@@ -16,6 +17,7 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
     type: "success" | "error"
   } | null>(null)
   const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
   const isHost = accountType === "host"
   const { signIn, isSigningIn, signUp, isSigningUp, signInWithGoogle, isGoogleSigningIn } =
     useAuthMutations()
@@ -29,6 +31,10 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
   } = useForm<AuthFormValues>({
     resolver: zodResolver(createAuthFormSchema(mode)),
   })
+
+  if (user) {
+    return <Navigate to={user.role === "TENANT" ? paths.hostHome : paths.home} replace />
+  }
 
   return (
     <main className="flex min-h-[65svh] items-center justify-center px-4 py-10">
@@ -93,11 +99,12 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
 
               setFormMessage(null)
               try {
-                await signIn({
+                const response = await signIn({
                   email: values.email,
                   password,
                 })
-                navigate(paths.home, { replace: true })
+                const role = response.data.data.user?.role
+                navigate(role === "TENANT" ? paths.hostHome : paths.home, { replace: true })
               } catch (error: unknown) {
                 console.error("Email sign-in request failed:", error)
                 const errorMessage = axios.isAxiosError<{ message?: string }>(error)
@@ -221,8 +228,8 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
           isLoading={isGoogleSigningIn}
           onCredential={async (response) => {
             const backendResponse = await signInWithGoogle(response)
-            console.log("Google backend response:", backendResponse.status, backendResponse.data)
-            navigate(paths.home, { replace: true })
+            const role = backendResponse.data.data.user?.role
+            navigate(role === "TENANT" ? paths.hostHome : paths.home, { replace: true })
           }}
         />
 
