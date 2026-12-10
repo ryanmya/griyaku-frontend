@@ -1,9 +1,21 @@
 import { useMutation } from "@tanstack/react-query"
-import { completeSignUp, signInWithEmail, signInWithGoogle, signUpWithEmail } from "../api"
+import { setAuthFromResponse } from "@/lib/auth"
+import {
+  completeSignUp,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+  type GoogleCredentialResponse,
+  type SignInPayload,
+} from "../api"
 
 export function useAuthMutations() {
   const signInMutation = useMutation({
-    mutationFn: signInWithEmail,
+    mutationFn: async (payload: SignInPayload) => {
+      const response = await signInWithEmail(payload)
+      setAuthFromResponse(response.data.data)
+      return response
+    },
     meta: { suppressGlobalErrorToast: true },
   })
   const signUpMutation = useMutation({
@@ -11,7 +23,11 @@ export function useAuthMutations() {
     meta: { suppressGlobalErrorToast: true },
   })
   const googleSignInMutation = useMutation({
-    mutationFn: signInWithGoogle,
+    mutationFn: async (response: GoogleCredentialResponse) => {
+      const backendResponse = await signInWithGoogle(response)
+      setAuthFromResponse(backendResponse.data.data)
+      return backendResponse
+    },
     meta: { suppressGlobalErrorToast: true },
   })
   const completeSignUpMutation = useMutation({

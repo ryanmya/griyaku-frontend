@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
-import { useNavigate } from "react-router"
+import { Navigate, useNavigate } from "react-router"
 import { useLandingHome } from "../hooks/use-landing-home"
 import type { LandingStay } from "../schemas"
 import { paths } from "@/lib/paths"
+import { useAuthStore } from "@/lib/auth"
 
 type IconName =
   | "search"
@@ -12,7 +13,6 @@ type IconName =
   | "building"
   | "guest"
   | "map"
-  | "booking"
   | "profile"
   | "chevron-left"
   | "chevron-right"
@@ -79,13 +79,6 @@ function Icon({ name, className = "size-4" }: { name: IconName; className?: stri
           <path d="M9 3v15m6-12v15" />
         </svg>
       )
-    case "booking":
-      return (
-        <svg {...common}>
-          <rect x="5" y="3" width="14" height="18" rx="2" />
-          <path d="M9 8h6m-6 4h6m-6 4h4" />
-        </svg>
-      )
     case "profile":
       return (
         <svg {...common}>
@@ -113,12 +106,6 @@ const categories: { label: string; icon: IconName }[] = [
   { label: "Villa", icon: "home" },
   { label: "Apartment", icon: "building" },
   { label: "Guest house", icon: "guest" },
-]
-
-const navigation: { label: string; icon: IconName }[] = [
-  { label: "Explore", icon: "search" },
-  { label: "Bookings", icon: "booking" },
-  { label: "Account", icon: "profile" },
 ]
 
 const priceFormatter = new Intl.NumberFormat("id-ID")
@@ -286,11 +273,13 @@ function StayCarousel({
 }
 
 export default function HomePage() {
-  const isLoggedIn = false
+  const authUser = useAuthStore((state) => state.user)
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
+  const isLoggedIn = authUser !== null
   const accountLabel = isLoggedIn ? "You" : "Log in"
   const navigate = useNavigate()
   const [selectedCategory, setSelectedCategory] = useState("All")
-  const [activeNavigation, setActiveNavigation] = useState("Explore")
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [city, setCity] = useState("")
   const [checkIn, setCheckIn] = useState("")
@@ -298,13 +287,17 @@ export default function HomePage() {
   const [guestCount, setGuestCount] = useState(1)
   const { data, isPending, isError, error } = useLandingHome()
 
+  if (authUser?.role === "TENANT") {
+    return <Navigate to={paths.hostHome} replace />
+  }
+
   const handleAccountClick = () => {
     if (!isLoggedIn) {
-      navigate(paths.login)
+      setAccountMenuOpen((open) => !open)
       return
     }
 
-    setActiveNavigation("Account")
+    navigate(paths.profile)
   }
 
   if (isPending) {
@@ -453,12 +446,49 @@ export default function HomePage() {
           <button
             type="button"
             aria-label={accountLabel}
-            aria-current={activeNavigation === "Account" ? "page" : undefined}
+            aria-expanded={!isLoggedIn ? accountMenuOpen : undefined}
+            aria-haspopup={!isLoggedIn ? "menu" : undefined}
             onClick={handleAccountClick}
             className="hidden size-10 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted lg:grid"
           >
-            <Icon name="profile" className="size-5" />
+            {authUser?.avatarUrl && !avatarLoadFailed ? (
+              <img
+                src={authUser.avatarUrl}
+                alt=""
+                className="size-7 rounded-full object-cover"
+                onError={() => setAvatarLoadFailed(true)}
+              />
+            ) : (
+              <Icon name="profile" className="size-5" />
+            )}
           </button>
+          {!isLoggedIn && accountMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Choose account type"
+              className="absolute top-full right-0 z-30 mt-2 w-40 rounded-xl border border-border bg-background p-1.5 shadow-lg"
+            >
+              <p className="border-b border-border px-3 py-2 text-xs font-medium text-primary">
+                Login or Sign up as?
+              </p>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => navigate(paths.login)}
+                className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+              >
+                Guest
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => navigate(paths.hostLogin)}
+                className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+              >
+                Host
+              </button>
+            </div>
+          )}
         </div>
 
         <nav aria-label="Accommodation categories" className="mt-3 flex border-b border-border">
@@ -470,7 +500,7 @@ export default function HomePage() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setSelectedCategory(label)}
-                className={`flex min-w-0 flex-1 flex-col items-center gap-1 border-b-2 px-1 pb-2 text-[10px] transition-colors ${
+                className={`flex min-w-0 flex-1 flex-col items-center gap-1 border-b-2 px-1 pb-2 text-[10px] transition-colors lg:text-[12px] ${
                   selected
                     ? "border-foreground font-semibold text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -512,37 +542,6 @@ export default function HomePage() {
         <Icon name="map" className="size-4" />
       </button>
 
-      <nav
-        aria-label="Main navigation"
-        className="fixed inset-x-0 bottom-0 z-10 flex h-[60px] items-center justify-around border-t border-border bg-card px-4 pb-[env(safe-area-inset-bottom)] lg:hidden"
-      >
-        {navigation.map(({ label, icon }) => {
-          const selected = activeNavigation === label
-          const itemLabel = icon === "profile" ? accountLabel : label
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-current={selected ? "page" : undefined}
-              aria-expanded={icon === "search" ? searchOpen : undefined}
-              onClick={() => {
-                if (icon === "profile" && !isLoggedIn) {
-                  navigate(paths.login)
-                  return
-                }
-                setActiveNavigation(label)
-                if (icon === "search") setSearchOpen(true)
-              }}
-              className={`flex min-w-16 flex-col items-center gap-1 text-[9px] transition-colors ${
-                selected ? "font-semibold text-accent-foreground" : "text-muted-foreground"
-              }`}
-            >
-              <Icon name={icon} className="size-[17px]" />
-              {itemLabel}
-            </button>
-          )
-        })}
-      </nav>
     </div>
   )
 }
