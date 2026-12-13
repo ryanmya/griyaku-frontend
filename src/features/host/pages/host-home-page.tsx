@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { Link, Navigate, useLocation, useNavigate } from "react-router"
+import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
 import type { HostProperty, HostRoom } from "../types"
@@ -16,6 +17,7 @@ type PeakRate = {
 }
 
 type ManagementTab = "properties" | "categories" | "availability"
+type FieldErrors = Record<string, string>
 
 const initialCategories = ["Villa", "Guest House", "Apartment"]
 
@@ -113,11 +115,15 @@ export default function HostHomePage() {
     description: "",
     pictureName: "",
   })
+  const [propertyFormErrors, setPropertyFormErrors] = useState<FieldErrors>({})
   const [roomForm, setRoomForm] = useState({ name: "", price: "", description: "" })
+  const [roomFormErrors, setRoomFormErrors] = useState<FieldErrors>({})
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
   const [newCategory, setNewCategory] = useState("")
+  const [newCategoryError, setNewCategoryError] = useState("")
   const [editingCategory, setEditingCategory] = useState<string | null>(null)
   const [categoryDraft, setCategoryDraft] = useState("")
+  const [categoryDraftError, setCategoryDraftError] = useState("")
   const [availabilityPropertyId, setAvailabilityPropertyId] = useState(
     initialProperties[0]?.id ?? "",
   )
@@ -143,6 +149,7 @@ export default function HostHomePage() {
     value: "",
   })
   const [rateError, setRateError] = useState("")
+  const [rateFieldErrors, setRateFieldErrors] = useState<FieldErrors>({})
 
   const filteredProperties = useMemo(() => {
     const filtered = properties.filter((property) => {
@@ -199,6 +206,7 @@ export default function HostHomePage() {
 
   const openPropertyModal = (property: HostProperty) => {
     setEditingPropertyId(property.id)
+    setPropertyFormErrors({})
     setPropertyForm({
       name: property.name,
       category: property.category,
@@ -211,6 +219,13 @@ export default function HostHomePage() {
 
   const saveProperty = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const errors: FieldErrors = {}
+    if (!propertyForm.name.trim()) errors.name = "Property name is required."
+    if (!propertyForm.category.trim()) errors.category = "Category is required."
+    if (!propertyForm.location.trim()) errors.location = "City or area is required."
+    setPropertyFormErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
     const propertyData = {
       ...propertyForm,
       name: propertyForm.name.trim(),
@@ -223,6 +238,11 @@ export default function HostHomePage() {
       ),
     )
     setPropertyModalOpen(false)
+  }
+
+  const updatePropertyFormField = (field: keyof typeof propertyForm, value: string) => {
+    setPropertyForm((current) => ({ ...current, [field]: value }))
+    setPropertyFormErrors((current) => ({ ...current, [field]: "" }))
   }
 
   const removeProperty = (property: HostProperty) => {
@@ -239,9 +259,20 @@ export default function HostHomePage() {
 
   const saveRoom = (event: FormEvent<HTMLFormElement>, propertyId: string) => {
     event.preventDefault()
+    const errors: FieldErrors = {}
+    if (!roomForm.name.trim()) errors.name = "Room name is required."
+    const price = Number(roomForm.price)
+    if (!roomForm.price.trim()) {
+      errors.price = "Price is required."
+    } else if (!Number.isFinite(price) || price <= 0) {
+      errors.price = "Enter a price greater than 0."
+    }
+    setRoomFormErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
     const roomData = {
       name: roomForm.name.trim(),
-      price: Number(roomForm.price),
+      price,
       description: roomForm.description.trim(),
     }
 
@@ -257,11 +288,13 @@ export default function HostHomePage() {
       }),
     )
     setRoomForm({ name: "", price: "", description: "" })
+    setRoomFormErrors({})
     setEditingRoomId(null)
   }
 
   const startRoomEdit = (room: HostRoom) => {
     setEditingRoomId(room.id)
+    setRoomFormErrors({})
     setRoomForm({
       name: room.name,
       price: String(room.price),
@@ -269,25 +302,48 @@ export default function HostHomePage() {
     })
   }
 
+  const updateRoomFormField = (field: keyof typeof roomForm, value: string) => {
+    setRoomForm((current) => ({ ...current, [field]: value }))
+    setRoomFormErrors((current) => ({ ...current, [field]: "" }))
+  }
+
   const addCategory = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const category = newCategory.trim()
-    if (!category || categories.some((item) => item.toLowerCase() === category.toLowerCase())) {
+    if (!category) {
+      setNewCategoryError("Category name is required.")
+      return
+    }
+    if (categories.some((item) => item.toLowerCase() === category.toLowerCase())) {
+      setNewCategoryError("This category already exists.")
       return
     }
     setCategories((current) => [...current, category])
     setNewCategory("")
+    setNewCategoryError("")
   }
 
   const saveCategory = (oldName: string) => {
     const category = categoryDraft.trim()
-    if (!category) return
+    if (!category) {
+      setCategoryDraftError("Category name is required.")
+      return
+    }
+    if (
+      categories.some(
+        (item) => item !== oldName && item.toLowerCase() === category.toLowerCase(),
+      )
+    ) {
+      setCategoryDraftError("This category already exists.")
+      return
+    }
     setCategories((current) => current.map((item) => (item === oldName ? category : item)))
     setProperties((current) =>
       current.map((property) =>
         property.category === oldName ? { ...property, category } : property,
       ),
     )
+    setCategoryDraftError("")
     if (categoryFilter === oldName) setCategoryFilter(category)
     setEditingCategory(null)
   }
@@ -303,12 +359,27 @@ export default function HostHomePage() {
     event.preventDefault()
     setRateError("")
 
+    const errors: FieldErrors = {}
+    if (!rateForm.name.trim()) errors.name = "Rate name is required."
+    if (!rateForm.startDate) errors.startDate = "Start date is required."
+    if (!rateForm.endDate) {
+      errors.endDate = "End date is required."
+    } else if (rateForm.startDate && rateForm.endDate < rateForm.startDate) {
+      errors.endDate = "End date must be on or after the start date."
+    }
+
+    const rateValue = Number(rateForm.value)
+    if (!rateForm.value.trim()) {
+      errors.value = "Rate increase is required."
+    } else if (!Number.isFinite(rateValue) || rateValue <= 0) {
+      errors.value = "Enter a rate increase greater than 0."
+    }
+
+    setRateFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
     if (!selectedAvailabilityProperty || !selectedAvailabilityRoom) {
       setRateError("Add a room before setting seasonal rates.")
-      return
-    }
-    if (rateForm.endDate < rateForm.startDate) {
-      setRateError("End date must be on or after the start date.")
       return
     }
 
@@ -322,7 +393,7 @@ export default function HostHomePage() {
         startDate: rateForm.startDate,
         endDate: rateForm.endDate,
         adjustment: rateForm.adjustment,
-        value: Number(rateForm.value),
+        value: rateValue,
       },
     ])
     setRateForm({
@@ -332,6 +403,7 @@ export default function HostHomePage() {
       adjustment: "percentage",
       value: "",
     })
+    setRateFieldErrors({})
   }
 
   const daysInMonth = new Date(
@@ -492,18 +564,21 @@ export default function HostHomePage() {
                   onToggleRooms={() => {
                     setEditingRoomId(null)
                     setRoomForm({ name: "", price: "", description: "" })
+                    setRoomFormErrors({})
                     setExpandedPropertyId((current) =>
                       current === property.id ? null : property.id,
                     )
                   }}
                   roomForm={roomForm}
+                  roomFormErrors={roomFormErrors}
                   editingRoomId={editingRoomId}
-                  onRoomFormChange={setRoomForm}
+                  onRoomFormFieldChange={updateRoomFormField}
                   onRoomSubmit={(event) => saveRoom(event, property.id)}
                   onRoomEdit={startRoomEdit}
                   onRoomCancel={() => {
                     setEditingRoomId(null)
                     setRoomForm({ name: "", price: "", description: "" })
+                    setRoomFormErrors({})
                   }}
                   onRoomDelete={(roomId) => {
                     setProperties((current) =>
@@ -577,19 +652,33 @@ export default function HostHomePage() {
                     >
                       {isEditing ? (
                         <form
+                          noValidate
                           className="flex min-w-0 flex-1 gap-2"
                           onSubmit={(event) => {
                             event.preventDefault()
                             saveCategory(category)
                           }}
                         >
-                          <input
-                            autoFocus
-                            required
-                            value={categoryDraft}
-                            onChange={(event) => setCategoryDraft(event.target.value)}
-                            className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-                          />
+                          <div className="grid min-w-0 flex-1 gap-1">
+                            <input
+                              autoFocus
+                              required
+                              value={categoryDraft}
+                              aria-invalid={Boolean(categoryDraftError)}
+                              aria-describedby={
+                                categoryDraftError ? "edit-category-error" : undefined
+                              }
+                              onChange={(event) => {
+                                setCategoryDraft(event.target.value)
+                                setCategoryDraftError("")
+                              }}
+                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                            />
+                            <FieldErrorMessage
+                              id="edit-category-error"
+                              message={categoryDraftError}
+                            />
+                          </div>
                           <button
                             type="submit"
                             className="rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
@@ -618,6 +707,7 @@ export default function HostHomePage() {
                               onClick={() => {
                                 setEditingCategory(category)
                                 setCategoryDraft(category)
+                                setCategoryDraftError("")
                               }}
                               className="h-9 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted"
                             >
@@ -650,6 +740,7 @@ export default function HostHomePage() {
             </div>
 
             <form
+              noValidate
               className="h-fit rounded-2xl border border-border bg-card p-5 sm:p-6"
               onSubmit={addCategory}
             >
@@ -662,10 +753,16 @@ export default function HostHomePage() {
                 <input
                   required
                   value={newCategory}
-                  onChange={(event) => setNewCategory(event.target.value)}
+                  aria-invalid={Boolean(newCategoryError)}
+                  aria-describedby={newCategoryError ? "new-category-error" : undefined}
+                  onChange={(event) => {
+                    setNewCategory(event.target.value)
+                    setNewCategoryError("")
+                  }}
                   placeholder="e.g. Boutique Hotel"
-                  className="h-11 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                  className="h-11 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                 />
+                <FieldErrorMessage id="new-category-error" message={newCategoryError} />
               </label>
               <button
                 type="submit"
@@ -833,6 +930,7 @@ export default function HostHomePage() {
 
                     <div className="space-y-5">
                       <form
+                        noValidate
                         className="rounded-2xl border border-border bg-card p-5 sm:p-6"
                         onSubmit={savePeakRate}
                       >
@@ -847,11 +945,19 @@ export default function HostHomePage() {
                           <input
                             required
                             value={rateForm.name}
-                            onChange={(event) =>
+                            aria-invalid={Boolean(rateFieldErrors.name)}
+                            aria-describedby={rateFieldErrors.name ? "rate-name-error" : undefined}
+                            onChange={(event) => {
                               setRateForm((current) => ({ ...current, name: event.target.value }))
-                            }
+                              setRateFieldErrors((current) => ({ ...current, name: "" }))
+                              setRateError("")
+                            }}
                             placeholder="e.g. Year-end holiday"
-                            className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                            className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                          />
+                          <FieldErrorMessage
+                            id="rate-name-error"
+                            message={rateFieldErrors.name}
                           />
                         </label>
                         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -861,13 +967,27 @@ export default function HostHomePage() {
                               type="date"
                               required
                               value={rateForm.startDate}
-                              onChange={(event) =>
+                              aria-invalid={Boolean(rateFieldErrors.startDate)}
+                              aria-describedby={
+                                rateFieldErrors.startDate ? "rate-start-date-error" : undefined
+                              }
+                              onChange={(event) => {
                                 setRateForm((current) => ({
                                   ...current,
                                   startDate: event.target.value,
                                 }))
-                              }
-                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                setRateFieldErrors((current) => ({
+                                  ...current,
+                                  startDate: "",
+                                  endDate: "",
+                                }))
+                                setRateError("")
+                              }}
+                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                            />
+                            <FieldErrorMessage
+                              id="rate-start-date-error"
+                              message={rateFieldErrors.startDate}
                             />
                           </label>
                           <label className="grid gap-1.5 text-sm font-medium">
@@ -876,13 +996,23 @@ export default function HostHomePage() {
                               type="date"
                               required
                               value={rateForm.endDate}
-                              onChange={(event) =>
+                              aria-invalid={Boolean(rateFieldErrors.endDate)}
+                              aria-describedby={
+                                rateFieldErrors.endDate ? "rate-end-date-error" : undefined
+                              }
+                              onChange={(event) => {
                                 setRateForm((current) => ({
                                   ...current,
                                   endDate: event.target.value,
                                 }))
-                              }
-                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                setRateFieldErrors((current) => ({ ...current, endDate: "" }))
+                                setRateError("")
+                              }}
+                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                            />
+                            <FieldErrorMessage
+                              id="rate-end-date-error"
+                              message={rateFieldErrors.endDate}
                             />
                           </label>
                         </div>
@@ -911,14 +1041,24 @@ export default function HostHomePage() {
                               min="1"
                               required
                               value={rateForm.value}
-                              onChange={(event) =>
+                              aria-invalid={Boolean(rateFieldErrors.value)}
+                              aria-describedby={
+                                rateFieldErrors.value ? "rate-value-error" : undefined
+                              }
+                              onChange={(event) => {
                                 setRateForm((current) => ({
                                   ...current,
                                   value: event.target.value,
                                 }))
-                              }
+                                setRateFieldErrors((current) => ({ ...current, value: "" }))
+                                setRateError("")
+                              }}
                               placeholder={rateForm.adjustment === "percentage" ? "15" : "100000"}
-                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                              className="h-10 min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                            />
+                            <FieldErrorMessage
+                              id="rate-value-error"
+                              message={rateFieldErrors.value}
                             />
                           </label>
                         </div>
@@ -1049,18 +1189,24 @@ export default function HostHomePage() {
                 ×
               </button>
             </div>
-            <form className="mt-6 space-y-4" onSubmit={saveProperty}>
+            <form noValidate className="mt-6 space-y-4" onSubmit={saveProperty}>
               <label className="grid gap-1.5 text-sm font-medium">
                 Property name
                 <input
                   required
                   autoFocus
                   value={propertyForm.name}
-                  onChange={(event) =>
-                    setPropertyForm((current) => ({ ...current, name: event.target.value }))
+                  aria-invalid={Boolean(propertyFormErrors.name)}
+                  aria-describedby={
+                    propertyFormErrors.name ? "property-name-error" : undefined
                   }
+                  onChange={(event) => updatePropertyFormField("name", event.target.value)}
                   placeholder="e.g. The Garden House"
-                  className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                />
+                <FieldErrorMessage
+                  id="property-name-error"
+                  message={propertyFormErrors.name}
                 />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1069,26 +1215,40 @@ export default function HostHomePage() {
                   <select
                     required
                     value={propertyForm.category}
-                    onChange={(event) =>
-                      setPropertyForm((current) => ({ ...current, category: event.target.value }))
+                    aria-invalid={Boolean(propertyFormErrors.category)}
+                    aria-describedby={
+                      propertyFormErrors.category ? "property-category-error" : undefined
                     }
-                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    onChange={(event) =>
+                      updatePropertyFormField("category", event.target.value)
+                    }
+                    className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                   >
                     {categories.map((category) => (
                       <option key={category}>{category}</option>
                     ))}
                   </select>
+                  <FieldErrorMessage
+                    id="property-category-error"
+                    message={propertyFormErrors.category}
+                  />
                 </label>
                 <label className="grid gap-1.5 text-sm font-medium">
                   City or area
                   <input
                     required
                     value={propertyForm.location}
-                    onChange={(event) =>
-                      setPropertyForm((current) => ({ ...current, location: event.target.value }))
+                    aria-invalid={Boolean(propertyFormErrors.location)}
+                    aria-describedby={
+                      propertyFormErrors.location ? "property-location-error" : undefined
                     }
+                    onChange={(event) => updatePropertyFormField("location", event.target.value)}
                     placeholder="e.g. Yogyakarta"
-                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                  />
+                  <FieldErrorMessage
+                    id="property-location-error"
+                    message={propertyFormErrors.location}
                   />
                 </label>
               </div>
@@ -1166,8 +1326,9 @@ function PropertyCard({
   onDelete,
   onToggleRooms,
   roomForm,
+  roomFormErrors,
   editingRoomId,
-  onRoomFormChange,
+  onRoomFormFieldChange,
   onRoomSubmit,
   onRoomEdit,
   onRoomCancel,
@@ -1179,8 +1340,9 @@ function PropertyCard({
   onDelete: () => void
   onToggleRooms: () => void
   roomForm: { name: string; price: string; description: string }
+  roomFormErrors: FieldErrors
   editingRoomId: string | null
-  onRoomFormChange: (value: { name: string; price: string; description: string }) => void
+  onRoomFormFieldChange: (field: "name" | "price" | "description", value: string) => void
   onRoomSubmit: (event: FormEvent<HTMLFormElement>) => void
   onRoomEdit: (room: HostRoom) => void
   onRoomCancel: () => void
@@ -1295,6 +1457,7 @@ function PropertyCard({
             )}
 
             <form
+              noValidate
               className="mt-4 grid gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-2"
               onSubmit={onRoomSubmit}
             >
@@ -1306,12 +1469,13 @@ function PropertyCard({
                 <input
                   required
                   value={roomForm.name}
-                  onChange={(event) =>
-                    onRoomFormChange({ ...roomForm, name: event.target.value })
-                  }
+                  aria-invalid={Boolean(roomFormErrors.name)}
+                  aria-describedby={roomFormErrors.name ? "room-name-error" : undefined}
+                  onChange={(event) => onRoomFormFieldChange("name", event.target.value)}
                   placeholder="e.g. Deluxe King"
-                  className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground"
+                  className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                 />
+                <FieldErrorMessage id="room-name-error" message={roomFormErrors.name} />
               </label>
               <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                 Price per night (IDR)
@@ -1320,19 +1484,20 @@ function PropertyCard({
                   min="1"
                   required
                   value={roomForm.price}
-                  onChange={(event) =>
-                    onRoomFormChange({ ...roomForm, price: event.target.value })
-                  }
+                  aria-invalid={Boolean(roomFormErrors.price)}
+                  aria-describedby={roomFormErrors.price ? "room-price-error" : undefined}
+                  onChange={(event) => onRoomFormFieldChange("price", event.target.value)}
                   placeholder="450000"
-                  className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground"
+                  className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                 />
+                <FieldErrorMessage id="room-price-error" message={roomFormErrors.price} />
               </label>
               <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground sm:col-span-2">
                 Description
                 <input
                   value={roomForm.description}
                   onChange={(event) =>
-                    onRoomFormChange({ ...roomForm, description: event.target.value })
+                    onRoomFormFieldChange("description", event.target.value)
                   }
                   placeholder="Beds, views, and room features"
                   className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground"

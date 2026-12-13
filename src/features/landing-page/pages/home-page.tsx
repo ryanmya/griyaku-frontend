@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Navigate, useNavigate } from "react-router"
+import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { useLandingHome } from "../hooks/use-landing-home"
 import type { LandingStay } from "../schemas"
 import { paths } from "@/lib/paths"
@@ -284,6 +285,7 @@ export default function HomePage() {
   const [city, setCity] = useState("")
   const [checkIn, setCheckIn] = useState("")
   const [checkOut, setCheckOut] = useState("")
+  const [dateRangeError, setDateRangeError] = useState("")
   const [guestCount, setGuestCount] = useState(1)
   const { data, isPending, isError, error } = useLandingHome()
 
@@ -334,6 +336,7 @@ export default function HomePage() {
           </picture>
           <div className="relative min-w-0 flex-1">
             <form
+              noValidate
               className="flex h-12 items-center gap-3 rounded-full border border-border bg-card px-3.5"
               onClick={() => setSearchOpen(true)}
               onSubmit={(event) => {
@@ -373,9 +376,15 @@ export default function HomePage() {
             </form>
             {searchOpen && (
               <form
+                noValidate
                 className="absolute top-[calc(100%+8px)] left-0 z-30 w-full rounded-2xl border border-border bg-background p-4 shadow-lg sm:right-0 sm:left-auto sm:w-96"
                 onSubmit={(event) => {
                   event.preventDefault()
+                  if (checkIn && checkOut && checkOut < checkIn) {
+                    setDateRangeError("Check-out must be on or after check-in.")
+                    return
+                  }
+                  setDateRangeError("")
                   setSearchOpen(false)
                 }}
               >
@@ -408,7 +417,10 @@ export default function HomePage() {
                       <input
                         type="date"
                         value={checkIn}
-                        onChange={(event) => setCheckIn(event.target.value)}
+                        onChange={(event) => {
+                          setCheckIn(event.target.value)
+                          setDateRangeError("")
+                        }}
                         className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                       />
                     </label>
@@ -418,9 +430,15 @@ export default function HomePage() {
                         type="date"
                         min={checkIn || undefined}
                         value={checkOut}
-                        onChange={(event) => setCheckOut(event.target.value)}
-                        className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                        aria-invalid={Boolean(dateRangeError)}
+                        aria-describedby={dateRangeError ? "checkout-date-error" : undefined}
+                        onChange={(event) => {
+                          setCheckOut(event.target.value)
+                          setDateRangeError("")
+                        }}
+                        className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                       />
+                      <FieldErrorMessage id="checkout-date-error" message={dateRangeError} />
                     </label>
                   </div>
                 </fieldset>
