@@ -17,6 +17,27 @@ export const authRoutes: RouteObject[] = [
     },
   },
   {
+    path: paths.forgotPassword,
+    lazy: async () => {
+      const module = await import("./pages/forgot-password-page")
+      return { Component: module.default }
+    },
+  },
+  {
+    path: paths.hostForgotPassword,
+    lazy: async () => {
+      const module = await import("./pages/forgot-password-page")
+      return { Component: module.HostForgotPasswordPage }
+    },
+  },
+  {
+    path: paths.resetPassword,
+    lazy: async () => {
+      const module = await import("./pages/reset-password-page")
+      return { Component: module.default }
+    },
+  },
+  {
     path: paths.verifyEmail,
     lazy: async () => {
       const module = await import("./pages/complete-sign-up-page")

@@ -3,9 +3,9 @@ import axios from "axios"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { Link, Navigate, useNavigate } from "react-router"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
-import { AuthFeedbackMessage } from "../components/auth-feedback-message"
 import { GoogleSignInButton } from "../components/google-sign-in-button"
 import { useAuthMutations } from "../hooks/use-auth-mutations"
 import { createAuthFormSchema, type AuthMode, type AuthFormValues } from "../schemas"
@@ -82,7 +82,7 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
         </div>
 
         {formMessage && (
-          <AuthFeedbackMessage
+          <FeedbackMessage
             message={formMessage.text}
             type={formMessage.type}
             className="mt-4"
@@ -102,11 +102,11 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
                 const response = await signIn({
                   email: values.email,
                   password,
+                  role: isHost ? "TENANT" : "USER",
                 })
                 const role = response.data.data.user?.role
                 navigate(role === "TENANT" ? paths.hostHome : paths.home, { replace: true })
               } catch (error: unknown) {
-                console.error("Email sign-in request failed:", error)
                 const errorMessage = axios.isAxiosError<{ message?: string }>(error)
                   ? error.response?.data?.message
                   : undefined
@@ -130,7 +130,6 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
                 type: "success",
               })
             } catch (error: unknown) {
-              console.error("Email sign-up request failed:", error)
               const errorMessage = axios.isAxiosError<{ message?: string }>(error)
                 ? error.response?.data?.message
                 : undefined
@@ -160,23 +159,31 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
           </label>
 
           {mode === "login" && (
-            <label className="grid gap-1.5 text-sm font-medium">
-              Password
-              <input
-                {...register("password")}
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={errors.password ? "password-error" : undefined}
-                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-              />
-              {errors.password && (
-                <span id="password-error" className="text-xs font-normal text-destructive">
-                  {errors.password.message}
-                </span>
-              )}
-            </label>
+            <div className="grid gap-1.5">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Password
+                <input
+                  {...register("password")}
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "password-error" : undefined}
+                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                />
+                {errors.password && (
+                  <span id="password-error" className="text-xs font-normal text-destructive">
+                    {errors.password.message}
+                  </span>
+                )}
+              </label>
+              <Link
+                to={isHost ? paths.hostForgotPassword : paths.forgotPassword}
+                className="justify-self-end text-sm font-medium text-[#B42318] hover:underline"
+              >
+                Forget password?
+              </Link>
+            </div>
           )}
 
           <button

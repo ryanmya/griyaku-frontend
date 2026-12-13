@@ -6,7 +6,7 @@ export default function HostHomePage() {
   const user = useAuthStore((state) => state.user)
 
   if (!user) {
-    return <Navigate to={paths.hostLogin} replace />
+    return <Navigate to={paths.home} replace />
   }
 
   if (user.role !== "TENANT") {

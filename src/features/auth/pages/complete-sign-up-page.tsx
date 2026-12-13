@@ -3,9 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { Link, useSearchParams } from "react-router"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
+import type { FeedbackMessageType } from "@/components/feedback/feedback-status-message"
 import { paths } from "@/lib/paths"
-import { AuthFeedbackMessage } from "../components/auth-feedback-message"
-import type { AuthMessageType } from "../components/auth-status-message"
 import { useAuthMutations } from "../hooks/use-auth-mutations"
 import { completeSignUpSchema, type CompleteSignUpFormValues } from "../schemas"
 
@@ -22,7 +22,7 @@ export default function CompleteSignUpPage() {
   } = useForm<CompleteSignUpFormValues>({
     resolver: zodResolver(completeSignUpSchema),
   })
-  const [status, setStatus] = useState<{ message: string; type: AuthMessageType } | null>(
+  const [status, setStatus] = useState<{ message: string; type: FeedbackMessageType } | null>(
     token ? null : { message: "Verification token is missing from this link.", type: "error" },
   )
 
@@ -30,17 +30,16 @@ export default function CompleteSignUpPage() {
     if (!token) return
 
     try {
-      await completeSignUp({
+      const response = await completeSignUp({
         token,
         name: values.name,
         password: values.password,
       })
       setStatus({
-        message: "Your account has been completed. You can now log in.",
+        message: response.data.message,
         type: "success",
       })
     } catch (error: unknown) {
-      console.error("Completing sign-up failed:", error)
       const errorMessage = axios.isAxiosError<{ message?: string }>(error)
         ? error.response?.data?.message
         : undefined
@@ -98,7 +97,7 @@ export default function CompleteSignUpPage() {
           </p>
 
           {status && (
-            <AuthFeedbackMessage message={status.message} type={status.type} className="mt-7" />
+            <FeedbackMessage message={status.message} type={status.type} className="mt-7" />
           )}
 
           {status?.type === "error" && !token ? (
