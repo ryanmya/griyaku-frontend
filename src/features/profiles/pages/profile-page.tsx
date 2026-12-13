@@ -1,6 +1,7 @@
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { Link, Navigate, useNavigate } from "react-router"
+import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import type { FeedbackMessageType } from "@/components/feedback/feedback-status-message"
 import { changePassword, signOut } from "@/features/auth/api"
@@ -24,12 +25,17 @@ export default function ProfilePage() {
     message: string
     type: FeedbackMessageType
   } | null>(null)
+  const [profileNameError, setProfileNameError] = useState("")
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [passwordFeedback, setPasswordFeedback] = useState<{
     message: string
     type: FeedbackMessageType
   } | null>(null)
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState<{
+    newPassword?: string
+    retypeNewPassword?: string
+  }>({})
   const [name, setName] = useState(user?.name ?? "")
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
@@ -56,6 +62,7 @@ export default function ProfilePage() {
         setNewPassword("")
         setRetypeNewPassword("")
         setPasswordFeedback(null)
+        setPasswordFieldErrors({})
       }
     }
 
@@ -91,8 +98,10 @@ export default function ProfilePage() {
       setName(user.name)
       setAvatarFile(null)
       setProfileFeedback(null)
+      setProfileNameError("")
       setNewPassword("")
       setRetypeNewPassword("")
+      setPasswordFieldErrors({})
       setIsPasswordModalOpen(false)
     }
 
@@ -120,6 +129,7 @@ export default function ProfilePage() {
     setNewPassword("")
     setRetypeNewPassword("")
     setPasswordFeedback(null)
+    setPasswordFieldErrors({})
   }
 
   return (
@@ -169,6 +179,7 @@ export default function ProfilePage() {
 
         {isEditing && (
           <form
+            noValidate
             className="mt-8 space-y-5 border-t border-border pt-6"
             onSubmit={async (event) => {
               event.preventDefault()
@@ -176,9 +187,10 @@ export default function ProfilePage() {
 
               const profileName = name.trim()
               if (!profileName) {
-                setProfileFeedback({ message: "Name is required.", type: "error" })
+                setProfileNameError("Name is required.")
                 return
               }
+              setProfileNameError("")
 
               setIsSavingProfile(true)
               try {
@@ -217,13 +229,17 @@ export default function ProfilePage() {
                 type="text"
                 value={name}
                 required
+                aria-invalid={Boolean(profileNameError)}
+                aria-describedby={profileNameError ? "profile-name-error" : undefined}
                 disabled={isSavingProfile}
                 onChange={(event) => {
                   setName(event.target.value)
                   setProfileFeedback(null)
+                  setProfileNameError("")
                 }}
-                className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
               />
+              <FieldErrorMessage id="profile-name-error" message={profileNameError} />
             </label>
 
             <label className="grid gap-2 text-sm font-medium">
@@ -288,18 +304,21 @@ export default function ProfilePage() {
                 />
               )}
               <form
+                noValidate
                 className="mt-5 space-y-4"
                 onSubmit={async (event) => {
                   event.preventDefault()
                   setPasswordFeedback(null)
 
-                  if (newPassword !== retypeNewPassword) {
-                    setPasswordFeedback({
-                      message: "New passwords do not match.",
-                      type: "error",
-                    })
-                    return
+                  const errors: typeof passwordFieldErrors = {}
+                  if (!newPassword) errors.newPassword = "New password is required."
+                  if (!retypeNewPassword) {
+                    errors.retypeNewPassword = "Please re-type your new password."
+                  } else if (newPassword && newPassword !== retypeNewPassword) {
+                    errors.retypeNewPassword = "Passwords do not match."
                   }
+                  setPasswordFieldErrors(errors)
+                  if (errors.newPassword || errors.retypeNewPassword) return
 
                   setIsChangingPassword(true)
                   try {
@@ -310,6 +329,7 @@ export default function ProfilePage() {
                     })
                     setNewPassword("")
                     setRetypeNewPassword("")
+                    setPasswordFieldErrors({})
                   } catch (error: unknown) {
                     const errorMessage = axios.isAxiosError<{ message?: string }>(error)
                       ? error.response?.data?.message
@@ -334,8 +354,20 @@ export default function ProfilePage() {
                     onChange={(event) => {
                       setNewPassword(event.target.value)
                       setPasswordFeedback(null)
+                      setPasswordFieldErrors((current) => ({
+                        ...current,
+                        newPassword: undefined,
+                      }))
                     }}
-                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    aria-invalid={Boolean(passwordFieldErrors.newPassword)}
+                    aria-describedby={
+                      passwordFieldErrors.newPassword ? "new-password-error" : undefined
+                    }
+                    className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                  />
+                  <FieldErrorMessage
+                    id="new-password-error"
+                    message={passwordFieldErrors.newPassword}
                   />
                 </label>
                 <label className="grid gap-2 text-sm font-medium">
@@ -345,14 +377,25 @@ export default function ProfilePage() {
                     autoComplete="new-password"
                     value={retypeNewPassword}
                     required
-                    aria-invalid={Boolean(
-                      passwordFeedback?.type === "error" && newPassword !== retypeNewPassword,
-                    )}
+                    aria-invalid={Boolean(passwordFieldErrors.retypeNewPassword)}
+                    aria-describedby={
+                      passwordFieldErrors.retypeNewPassword
+                        ? "retype-password-error"
+                        : undefined
+                    }
                     onChange={(event) => {
                       setRetypeNewPassword(event.target.value)
                       setPasswordFeedback(null)
+                      setPasswordFieldErrors((current) => ({
+                        ...current,
+                        retypeNewPassword: undefined,
+                      }))
                     }}
-                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                  />
+                  <FieldErrorMessage
+                    id="retype-password-error"
+                    message={passwordFieldErrors.retypeNewPassword}
                   />
                 </label>
                 <div className="flex justify-end gap-3">

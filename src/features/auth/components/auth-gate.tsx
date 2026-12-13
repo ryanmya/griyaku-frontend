@@ -25,7 +25,13 @@ function restoreAuthSession() {
   return restoreRequest
 }
 
-export function AuthGate({ children }: { children: ReactNode }) {
+export function AuthGate({
+  children,
+  loadingFallback,
+}: {
+  children: ReactNode
+  loadingFallback?: ReactNode
+}) {
   const isInitialized = useAuthStore((state) => state.isInitialized)
   const setInitialized = useAuthStore((state) => state.setInitialized)
   const clearAuth = useAuthStore((state) => state.clearAuth)
@@ -53,6 +59,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [clearAuth, setInitialized])
 
   if (!isInitialized) {
+    if (loadingFallback) return <>{loadingFallback}</>
+
     return (
       <main
         className="mx-auto min-h-svh max-w-6xl animate-pulse px-4 pt-4 sm:px-6 lg:px-8"
