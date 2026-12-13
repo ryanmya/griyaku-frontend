@@ -2,6 +2,8 @@ import { useMutation } from "@tanstack/react-query"
 import { setAuthFromResponse } from "@/lib/auth"
 import {
   completeSignUp,
+  requestPasswordReset,
+  resetPassword,
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
@@ -34,6 +36,14 @@ export function useAuthMutations() {
     mutationFn: completeSignUp,
     meta: { suppressGlobalErrorToast: true },
   })
+  const passwordResetMutation = useMutation({
+    mutationFn: requestPasswordReset,
+    meta: { suppressGlobalErrorToast: true },
+  })
+  const resetPasswordMutation = useMutation({
+    mutationFn: resetPassword,
+    meta: { suppressGlobalErrorToast: true },
+  })
 
   return {
     signIn: signInMutation.mutateAsync,
@@ -44,5 +54,9 @@ export function useAuthMutations() {
     isGoogleSigningIn: googleSignInMutation.isPending,
     completeSignUp: completeSignUpMutation.mutateAsync,
     isCompletingSignUp: completeSignUpMutation.isPending,
+    requestPasswordReset: passwordResetMutation.mutateAsync,
+    isRequestingPasswordReset: passwordResetMutation.isPending,
+    resetPassword: resetPasswordMutation.mutateAsync,
+    isResettingPassword: resetPasswordMutation.isPending,
   }
 }

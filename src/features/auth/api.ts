@@ -13,6 +13,10 @@ export type AuthCredentialResponse = {
   data: AuthUser | { user: AuthUser };
 };
 
+export type CompleteSignUpResponse = {
+  message: string;
+};
+
 let refreshRequest: Promise<AxiosResponse<AuthApiResponse>> | null = null;
 
 export type GoogleCredentialResponse = {
@@ -24,11 +28,38 @@ export type GoogleCredentialResponse = {
 export type SignInPayload = {
   email: string;
   password: string;
+  role: "TENANT" | "USER";
 };
 
 export type SignUpPayload = {
   email: string;
   role: "TENANT" | "USER";
+};
+
+export type ForgotPasswordPayload = {
+  email: string;
+  role: "TENANT" | "USER";
+};
+
+export type ForgotPasswordResponse = {
+  message: string;
+};
+
+export type ResetPasswordPayload = {
+  token: string;
+  password: string;
+};
+
+export type ResetPasswordResponse = {
+  message: string;
+};
+
+export type ChangePasswordPayload = {
+  password: string;
+};
+
+export type ChangePasswordResponse = {
+  message: string;
 };
 
 export type CompleteSignUpPayload = CompleteSignUpFormValues & {
@@ -41,6 +72,18 @@ export async function signInWithEmail(payload: SignInPayload) {
 
 export async function signUpWithEmail(payload: SignUpPayload) {
   return apiClient.post("/api/auth/sign-up", payload);
+}
+
+export async function requestPasswordReset(payload: ForgotPasswordPayload) {
+  return apiClient.post<ForgotPasswordResponse>("/api/auth/forgot-password", payload);
+}
+
+export async function resetPassword(payload: ResetPasswordPayload) {
+  return apiClient.post<ResetPasswordResponse>("/api/auth/reset-password", payload);
+}
+
+export async function changePassword(payload: ChangePasswordPayload) {
+  return apiClient.post<ChangePasswordResponse>("/api/auth/change-password", payload);
 }
 
 export async function signInWithGoogle(response: GoogleCredentialResponse) {
@@ -68,5 +111,5 @@ export async function signOut() {
 }
 
 export async function completeSignUp(payload: CompleteSignUpPayload) {
-  return apiClient.post("/api/auth/sign-up/complete", payload);
+  return apiClient.post<CompleteSignUpResponse>("/api/auth/sign-up/complete", payload);
 }

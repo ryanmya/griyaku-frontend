@@ -1,24 +1,40 @@
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { Link, Navigate, useNavigate } from "react-router"
-import { signOut } from "@/features/auth/api"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
+import type { FeedbackMessageType } from "@/components/feedback/feedback-status-message"
+import { changePassword, signOut } from "@/features/auth/api"
+import { editProfile } from "@/features/profiles/api"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
+
+const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024
 
 export default function ProfilePage() {
   const user = useAuthStore((state) => state.user)
   const clearAuth = useAuthStore((state) => state.clearAuth)
+  const setUser = useAuthStore((state) => state.setUser)
   const navigate = useNavigate()
   const isHost = user?.role === "TENANT"
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [profileFeedback, setProfileFeedback] = useState<{
+    message: string
+    type: FeedbackMessageType
+  } | null>(null)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    message: string
+    type: FeedbackMessageType
+  } | null>(null)
   const [name, setName] = useState(user?.name ?? "")
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
-  const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
+  const [retypeNewPassword, setRetypeNewPassword] = useState("")
 
   useEffect(() => {
     if (!avatarFile) {
@@ -35,19 +51,20 @@ export default function ProfilePage() {
     if (!isPasswordModalOpen) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isChangingPassword) {
         setIsPasswordModalOpen(false)
-        setCurrentPassword("")
         setNewPassword("")
+        setRetypeNewPassword("")
+        setPasswordFeedback(null)
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isPasswordModalOpen])
+  }, [isPasswordModalOpen, isChangingPassword])
 
   if (!user) {
-    return <Navigate to={paths.login} replace />
+    return <Navigate to={paths.home} replace />
   }
 
   const handleSignOut = async () => {
@@ -73,18 +90,36 @@ export default function ProfilePage() {
     if (isEditing) {
       setName(user.name)
       setAvatarFile(null)
-      setCurrentPassword("")
+      setProfileFeedback(null)
       setNewPassword("")
+      setRetypeNewPassword("")
       setIsPasswordModalOpen(false)
     }
 
     setIsEditing((editing) => !editing)
   }
 
+  const handleProfilePictureChange = (file: File | null, input: HTMLInputElement) => {
+    if (file && file.size > MAX_PROFILE_PICTURE_SIZE) {
+      setAvatarFile(null)
+      input.value = ""
+      setProfileFeedback({
+        message: "Profile picture must be 1 MB or smaller.",
+        type: "error",
+      })
+      return
+    }
+
+    setAvatarFile(file)
+    setProfileFeedback(null)
+  }
+
   const closePasswordModal = () => {
+    if (isChangingPassword) return
     setIsPasswordModalOpen(false)
-    setCurrentPassword("")
     setNewPassword("")
+    setRetypeNewPassword("")
+    setPasswordFeedback(null)
   }
 
   return (
@@ -122,9 +157,10 @@ export default function ProfilePage() {
             <p className="truncate text-sm text-muted-foreground">{user.email}</p>
             <button
               type="button"
+              disabled={isChangingPassword || isSavingProfile}
               onClick={toggleEditor}
               aria-expanded={isEditing}
-              className="mt-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              className="mt-1 text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isEditing ? "Cancel Edit" : "Edit Profile"}
             </button>
@@ -134,14 +170,58 @@ export default function ProfilePage() {
         {isEditing && (
           <form
             className="mt-8 space-y-5 border-t border-border pt-6"
-            onSubmit={(event) => event.preventDefault()}
+            onSubmit={async (event) => {
+              event.preventDefault()
+              setProfileFeedback(null)
+
+              const profileName = name.trim()
+              if (!profileName) {
+                setProfileFeedback({ message: "Name is required.", type: "error" })
+                return
+              }
+
+              setIsSavingProfile(true)
+              try {
+                const response = await editProfile({
+                  name: profileName,
+                  profilePicture: avatarFile ?? undefined,
+                })
+                setUser({ ...user, name: profileName })
+                setName(profileName)
+                setProfileFeedback({
+                  message: response.data.message || "Profile updated successfully.",
+                  type: "success",
+                })
+              } catch (error: unknown) {
+                const errorMessage = axios.isAxiosError<{ message?: string }>(error)
+                  ? error.response?.data?.message
+                  : undefined
+                setProfileFeedback({
+                  message: errorMessage || "Unable to update profile. Please try again.",
+                  type: "error",
+                })
+              } finally {
+                setIsSavingProfile(false)
+              }
+            }}
           >
+            {profileFeedback && (
+              <FeedbackMessage
+                message={profileFeedback.message}
+                type={profileFeedback.type}
+              />
+            )}
             <label className="grid gap-2 text-sm font-medium">
               Name
               <input
                 type="text"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                required
+                disabled={isSavingProfile}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setProfileFeedback(null)
+                }}
                 className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
               />
             </label>
@@ -151,30 +231,36 @@ export default function ProfilePage() {
               <input
                 type="file"
                 accept="image/*"
-                onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+                disabled={isSavingProfile}
+                onChange={(event) =>
+                  handleProfilePictureChange(event.target.files?.[0] ?? null, event.target)
+                }
                 className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
               />
             </label>
+            <p className="text-sm text-muted-foreground">Maximum profile picture size: 1 MB.</p>
 
             <button
               type="button"
-              onClick={() => setIsPasswordModalOpen(true)}
-              className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              disabled={isSavingProfile}
+              onClick={() => {
+                setPasswordFeedback(null)
+                setIsPasswordModalOpen(true)
+              }}
+              className="block text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
             >
               Change password
             </button>
 
-            <p className="text-sm text-muted-foreground">
-              Profile updates cannot be saved yet because the backend update endpoint is not
-              available.
-            </p>
-            <button
-              type="submit"
-              disabled
-              className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground opacity-60"
-            >
-              Save changes
-            </button>
+            <div className="border-t border-border pt-5">
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSavingProfile ? "Saving..." : "Save changes"}
+              </button>
+            </div>
           </form>
         )}
 
@@ -194,46 +280,96 @@ export default function ProfilePage() {
               <h2 id="change-password-title" className="text-xl font-bold">
                 Change password
               </h2>
-              <form className="mt-5 space-y-4" onSubmit={(event) => event.preventDefault()}>
-                <label className="grid gap-2 text-sm font-medium">
-                  Current password
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    autoFocus
-                    value={currentPassword}
-                    onChange={(event) => setCurrentPassword(event.target.value)}
-                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-                  />
-                </label>
+              {passwordFeedback && (
+                <FeedbackMessage
+                  message={passwordFeedback.message}
+                  type={passwordFeedback.type}
+                  className="mt-4"
+                />
+              )}
+              <form
+                className="mt-5 space-y-4"
+                onSubmit={async (event) => {
+                  event.preventDefault()
+                  setPasswordFeedback(null)
+
+                  if (newPassword !== retypeNewPassword) {
+                    setPasswordFeedback({
+                      message: "New passwords do not match.",
+                      type: "error",
+                    })
+                    return
+                  }
+
+                  setIsChangingPassword(true)
+                  try {
+                    const response = await changePassword({ password: newPassword })
+                    setPasswordFeedback({
+                      message: response.data.message || "Password changed successfully.",
+                      type: "success",
+                    })
+                    setNewPassword("")
+                    setRetypeNewPassword("")
+                  } catch (error: unknown) {
+                    const errorMessage = axios.isAxiosError<{ message?: string }>(error)
+                      ? error.response?.data?.message
+                      : undefined
+                    setPasswordFeedback({
+                      message: errorMessage || "Unable to change password. Please try again.",
+                      type: "error",
+                    })
+                  } finally {
+                    setIsChangingPassword(false)
+                  }
+                }}
+              >
                 <label className="grid gap-2 text-sm font-medium">
                   New password
                   <input
                     type="password"
                     autoComplete="new-password"
+                    autoFocus
                     value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
+                    required
+                    onChange={(event) => {
+                      setNewPassword(event.target.value)
+                      setPasswordFeedback(null)
+                    }}
                     className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                   />
                 </label>
-                <p className="text-sm text-muted-foreground">
-                  Password changes cannot be saved yet because the backend endpoint is not
-                  available.
-                </p>
+                <label className="grid gap-2 text-sm font-medium">
+                  Retype new password
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={retypeNewPassword}
+                    required
+                    aria-invalid={Boolean(
+                      passwordFeedback?.type === "error" && newPassword !== retypeNewPassword,
+                    )}
+                    onChange={(event) => {
+                      setRetypeNewPassword(event.target.value)
+                      setPasswordFeedback(null)
+                    }}
+                    className="h-11 rounded-xl border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                  />
+                </label>
                 <div className="flex justify-end gap-3">
                   <button
                     type="button"
+                    disabled={isChangingPassword}
                     onClick={closePasswordModal}
-                    className="h-10 rounded-full border border-border px-5 text-sm font-semibold hover:bg-muted"
+                    className="h-10 rounded-full border border-border px-5 text-sm font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    disabled
-                    className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground opacity-60"
+                    disabled={isChangingPassword}
+                    className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Save password
+                    {isChangingPassword ? "Saving..." : "Save password"}
                   </button>
                 </div>
               </form>
@@ -242,9 +378,7 @@ export default function ProfilePage() {
         )}
 
         {signOutError && (
-          <p role="alert" className="mt-4 text-sm text-destructive">
-            {signOutError}
-          </p>
+          <FeedbackMessage message={signOutError} type="error" className="mt-4" />
         )}
 
         <div className="mt-8 flex justify-end">

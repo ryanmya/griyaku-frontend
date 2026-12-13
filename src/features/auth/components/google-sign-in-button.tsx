@@ -1,8 +1,8 @@
 import axios from "axios"
 import { useEffect, useRef, useState } from "react"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
+import type { FeedbackMessageType } from "@/components/feedback/feedback-status-message"
 import type { GoogleCredentialResponse } from "../api"
-import { AuthFeedbackMessage } from "./auth-feedback-message"
-import type { AuthMessageType } from "./auth-status-message"
 
 type GoogleIdentityServices = {
   accounts: {
@@ -67,7 +67,7 @@ type GoogleSignInButtonProps = {
 export function GoogleSignInButton({ disabled, isLoading, onCredential }: GoogleSignInButtonProps) {
   const googleButtonRef = useRef<HTMLDivElement>(null)
   const onCredentialRef = useRef(onCredential)
-  const [message, setMessage] = useState<{ text: string; type: AuthMessageType } | null>(null)
+  const [message, setMessage] = useState<{ text: string; type: FeedbackMessageType } | null>(null)
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
 
   useEffect(() => {
@@ -95,12 +95,6 @@ export function GoogleSignInButton({ disabled, isLoading, onCredential }: Google
           client_id: clientId,
           use_fedcm_for_prompt: false,
           callback: async (response) => {
-            console.log("Google callback received:", {
-              credentialPresent: Boolean(response.credential),
-              clientIdPresent: Boolean(response.clientId),
-              selectBy: response.select_by,
-            })
-
             if (!response.credential) {
               setMessage({
                 text: "Google did not return a sign-in credential. Please try again.",
@@ -205,14 +199,14 @@ export function GoogleSignInButton({ disabled, isLoading, onCredential }: Google
         Use Google to log in or sign up.
       </p>
       {!clientId && (
-        <AuthFeedbackMessage
+        <FeedbackMessage
           message="Google sign-in is unavailable. Configure VITE_GOOGLE_CLIENT_ID."
           type="error"
           className="mt-2"
         />
       )}
       {message && (
-        <AuthFeedbackMessage message={message.text} type={message.type} className="mt-2" />
+        <FeedbackMessage message={message.text} type={message.type} className="mt-2" />
       )}
     </>
   )

@@ -1,15 +1,15 @@
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CheckmarkCircle02Icon, MultiplicationSignCircleIcon } from "@hugeicons/core-free-icons"
 
-export type AuthMessageType = "success" | "error"
+export type FeedbackMessageType = "success" | "error"
 
-export function AuthStatusMessage({
+export function FeedbackStatusMessage({
   message,
   type,
   className = "",
 }: {
   message: string
-  type: AuthMessageType
+  type: FeedbackMessageType
   className?: string
 }) {
   const isError = type === "error"

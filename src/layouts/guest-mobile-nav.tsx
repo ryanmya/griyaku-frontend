@@ -47,23 +47,22 @@ export default function GuestMobileNav() {
   const user = useAuthStore((state) => state.user)
   const location = useLocation()
   const navigate = useNavigate()
-  const [activeItem, setActiveItem] = useState<GuestNavItem>("Explore")
+  const [activeItem, setActiveItem] = useState<GuestNavItem>(() =>
+    location.pathname === paths.profile ? "Profile" : "Explore",
+  )
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
 
   useEffect(() => {
-    setActiveItem(location.pathname === paths.profile ? "Profile" : "Explore")
+    if (location.pathname === paths.home) {
+      setActiveItem("Explore")
+    }
   }, [location.pathname])
 
   useEffect(() => {
     setAvatarLoadFailed(false)
   }, [user?.avatarUrl])
 
-  if (
-    user?.role === "TENANT" ||
-    location.pathname === paths.login ||
-    location.pathname === paths.hostLogin ||
-    location.pathname === paths.verifyEmail
-  ) {
+  if (user?.role === "TENANT" || location.pathname === paths.verifyEmail) {
     return null
   }
 
