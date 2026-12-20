@@ -1,3 +1,4 @@
+import PageLoader from "@/components/shared/page-loader"
 import { Button } from "@/components/ui/button"
 import ButtonsShowcase from "../components/buttons-showcase"
 import InputsShowcase from "../components/inputs-showcase"
@@ -8,7 +9,7 @@ import { useShowcaseItems } from "../hooks/use-showcase-items"
 export default function ComponentsPage() {
   const { data, isPending, isError } = useShowcaseItems()
 
-  if (isPending) return <div>Loading ..........</div>
+  if (isPending) return <PageLoader />
 
   if (isError) return <div>Error getting showcase items</div>
 

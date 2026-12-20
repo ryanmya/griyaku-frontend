@@ -2,13 +2,14 @@ import { Toaster } from "@/components/ui/sonner"
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { toast } from "sonner"
+import { getErrorMessage } from "@/lib/api-client"
 
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (e) => toast.error(e.message) }),
+  queryCache: new QueryCache({ onError: (e) => toast.error(getErrorMessage(e.message)) }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _onMutateResult, mutation) => {
       if (mutation.meta?.suppressGlobalErrorToast) return
-      toast.error(error.message)
+      toast.error(getErrorMessage(error))
     },
   }),
   defaultOptions: {

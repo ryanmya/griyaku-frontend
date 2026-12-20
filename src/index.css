@@ -149,3 +149,13 @@
     @apply font-heading tracking-tight;
   }
 }
+
+/* Small gray secondary text, e.g. dates and captions under a title */
+@utility text-subtitle {
+  @apply text-xs text-slate-500;
+}
+
+/* Page/section title */
+@utility text-title {
+  @apply text-2xl font-bold;
+}
