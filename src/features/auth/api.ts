@@ -17,6 +17,10 @@ export type CompleteSignUpResponse = {
   message: string;
 };
 
+export type VerifyEmailChangeResponse = {
+  message: string;
+};
+
 let refreshRequest: Promise<AxiosResponse<AuthApiResponse>> | null = null;
 
 export type GoogleCredentialResponse = {
@@ -112,4 +116,10 @@ export async function signOut() {
 
 export async function completeSignUp(payload: CompleteSignUpPayload) {
   return apiClient.post<CompleteSignUpResponse>("/api/auth/sign-up/complete", payload);
+}
+
+export async function verifyEmailChange(token: string) {
+  return apiClient.get<VerifyEmailChangeResponse>("/api/email-change/verify", {
+    params: { token },
+  });
 }

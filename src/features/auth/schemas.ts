@@ -43,8 +43,8 @@ export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
 
 export const resetPasswordSchema = z
   .object({
-    password: z.string().min(1, "New password is required"),
-    confirmPassword: z.string().min(1, "Please re-type your new password"),
+    password: z.string().min(6, "New password is required"),
+    confirmPassword: z.string().min(6, "Please re-type your new password"),
   })
   .superRefine(({ password, confirmPassword }, context) => {
     if (confirmPassword && password !== confirmPassword) {

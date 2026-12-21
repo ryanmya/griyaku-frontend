@@ -12,5 +12,6 @@ export const paths = {
   checkout: "/checkout",
   orders: "/orders",
   orderDetail: "/orders/:id",
+  emailChangeVerify: "/email-change/verify",
   components: "/components",
 } as const

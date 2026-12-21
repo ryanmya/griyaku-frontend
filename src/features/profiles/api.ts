@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client"
 
 export type EditProfilePayload = {
   name: string
+  email: string
   profilePicture?: File
 }
 
@@ -12,6 +13,7 @@ export type EditProfileResponse = {
 export async function editProfile(payload: EditProfilePayload) {
   const formData = new FormData()
   formData.append("name", payload.name)
+  formData.append("email", payload.email)
   if (payload.profilePicture) {
     formData.append("profilePicture", payload.profilePicture)
   }
