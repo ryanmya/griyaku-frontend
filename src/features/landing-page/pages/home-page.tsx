@@ -4,6 +4,7 @@ import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { useLandingHome } from "../hooks/use-landing-home"
 import type { LandingStay } from "../schemas"
 import { paths } from "@/lib/paths"
+import PageLoader from "@/components/shared/page-loader"
 import { useAuthStore } from "@/lib/auth"
 
 type IconName =
@@ -182,7 +183,7 @@ function StayCarousel({
         role="region"
         aria-label={`Swipe to browse ${title}`}
         tabIndex={0}
-        className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory [scrollbar-width:none] gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden"
         onScroll={(event) => {
           const firstCard = event.currentTarget.firstElementChild
           if (firstCard instanceof HTMLElement) {
@@ -199,10 +200,7 @@ function StayCarousel({
         }}
       >
         {items.map((stay) => (
-          <article
-            key={stay.name}
-            className={`min-w-0 shrink-0 snap-start ${cardSize}`}
-          >
+          <article key={stay.name} className={`min-w-0 shrink-0 snap-start ${cardSize}`}>
             <div
               role="img"
               aria-label={`Preview photo of ${stay.name}`}
@@ -303,7 +301,7 @@ export default function HomePage() {
   }
 
   if (isPending) {
-    return <p className="p-6 text-sm text-muted-foreground">Loading home page...</p>
+    return <PageLoader />
   }
 
   if (isError) {
@@ -356,9 +354,8 @@ export default function HomePage() {
                   className="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:text-foreground"
                 />
                 <span className="block truncate text-[10px] text-muted-foreground">
-                  {city || "City"} ·{" "}
-                  {checkIn && checkOut ? `${checkIn} – ${checkOut}` : "dates"} · {guestCount}{" "}
-                  {guestCount === 1 ? "guest" : "guests"}
+                  {city || "City"} · {checkIn && checkOut ? `${checkIn} – ${checkOut}` : "dates"} ·{" "}
+                  {guestCount} {guestCount === 1 ? "guest" : "guests"}
                 </span>
               </label>
               <button
@@ -559,7 +556,6 @@ export default function HomePage() {
         Map
         <Icon name="map" className="size-4" />
       </button>
-
     </div>
   )
 }
