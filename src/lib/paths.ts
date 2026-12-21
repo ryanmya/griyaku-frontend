@@ -9,5 +9,6 @@ export const paths = {
   hostForgotPassword: "/forgot-password-host",
   resetPassword: "/reset-password",
   verifyEmail: "/verify-email",
+  emailChangeVerify: "/email-change/verify",
   components: "/components",
 } as const

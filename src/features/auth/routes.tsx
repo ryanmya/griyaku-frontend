@@ -44,4 +44,11 @@ export const authRoutes: RouteObject[] = [
       return { Component: module.default }
     },
   },
+  {
+    path: paths.emailChangeVerify,
+    lazy: async () => {
+      const module = await import("./pages/email-change-page")
+      return { Component: module.default }
+    },
+  },
 ]

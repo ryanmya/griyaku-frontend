@@ -3,7 +3,11 @@ import axios from "axios"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { Link, Navigate, useNavigate } from "react-router"
+import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { FeedbackMessage } from "@/components/feedback/feedback-message"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
 import { GoogleSignInButton } from "../components/google-sign-in-button"
@@ -140,43 +144,42 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
             }
           })}
         >
-          <label className="grid gap-1.5 text-sm font-medium">
-            Email
-            <input
+          <div className="grid gap-1.5">
+            <Label htmlFor="email" className="text-sm font-medium">
+              Email
+            </Label>
+            <Input
               {...register("email")}
               id="email"
               type="email"
               autoComplete="email"
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? "email-error" : undefined}
-              className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+              className="h-11 rounded-xl bg-background px-3 text-sm font-normal"
             />
-            {errors.email && (
-              <span id="email-error" className="text-xs font-normal text-destructive">
-                {errors.email.message}
-              </span>
-            )}
-          </label>
+            <FieldErrorMessage id="email-error" message={errors.email?.message} />
+          </div>
 
           {mode === "login" && (
             <div className="grid gap-1.5">
-              <label className="grid gap-1.5 text-sm font-medium">
-                Password
-                <input
+              <div className="grid gap-1.5">
+                <Label htmlFor="password" className="text-sm font-medium">
+                  Password
+                </Label>
+                <Input
                   {...register("password")}
                   id="password"
                   type="password"
                   autoComplete="current-password"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "password-error" : undefined}
-                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                  className="h-11 rounded-xl bg-background px-3 text-sm font-normal"
                 />
-                {errors.password && (
-                  <span id="password-error" className="text-xs font-normal text-destructive">
-                    {errors.password.message}
-                  </span>
-                )}
-              </label>
+                <FieldErrorMessage
+                  id="password-error"
+                  message={errors.password?.message}
+                />
+              </div>
               <Link
                 to={isHost ? paths.hostForgotPassword : paths.forgotPassword}
                 className="justify-self-end text-sm font-medium text-[#B42318] hover:underline"
@@ -186,10 +189,10 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
             </div>
           )}
 
-          <button
+          <Button
             type="submit"
             disabled={isSubmitting || authPending || isGoogleSigningIn}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full gap-2 text-sm font-semibold"
           >
             {isSubmitting && (
               <svg
@@ -221,7 +224,7 @@ export function LoginPage({ accountType = "customer" }: { accountType?: "custome
               : mode === "login"
                 ? "Log in"
                 : "Sign up"}
-          </button>
+          </Button>
         </form>
 
         <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">

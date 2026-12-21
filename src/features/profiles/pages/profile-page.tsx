@@ -26,6 +26,7 @@ export default function ProfilePage() {
     type: FeedbackMessageType
   } | null>(null)
   const [profileNameError, setProfileNameError] = useState("")
+  const [profileEmailError, setProfileEmailError] = useState("")
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [passwordFeedback, setPasswordFeedback] = useState<{
@@ -37,6 +38,7 @@ export default function ProfilePage() {
     retypeNewPassword?: string
   }>({})
   const [name, setName] = useState(user?.name ?? "")
+  const [email, setEmail] = useState(user?.email ?? "")
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState("")
@@ -96,9 +98,11 @@ export default function ProfilePage() {
   const toggleEditor = () => {
     if (isEditing) {
       setName(user.name)
+      setEmail(user.email)
       setAvatarFile(null)
       setProfileFeedback(null)
       setProfileNameError("")
+      setProfileEmailError("")
       setNewPassword("")
       setRetypeNewPassword("")
       setPasswordFieldErrors({})
@@ -192,16 +196,33 @@ export default function ProfilePage() {
               }
               setProfileNameError("")
 
+              const profileEmail = email.trim()
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail)) {
+                setProfileEmailError("Enter a valid email address.")
+                return
+              }
+              setProfileEmailError("")
+              const emailChanged = profileEmail !== user.email
+
               setIsSavingProfile(true)
               try {
                 const response = await editProfile({
                   name: profileName,
+                  email: profileEmail,
                   profilePicture: avatarFile ?? undefined,
                 })
-                setUser({ ...user, name: profileName })
+                setUser({
+                  ...user,
+                  name: profileName,
+                  email: profileEmail,
+                  ...(emailChanged ? { isVerified: false } : {}),
+                })
                 setName(profileName)
+                setEmail(profileEmail)
                 setProfileFeedback({
-                  message: response.data.message || "Profile updated successfully.",
+                  message: emailChanged
+                    ? `${response.data.message || "Profile updated successfully."} Please verify your new email address again.`
+                    : response.data.message || "Profile updated successfully.",
                   type: "success",
                 })
               } catch (error: unknown) {
@@ -240,6 +261,26 @@ export default function ProfilePage() {
                 className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
               />
               <FieldErrorMessage id="profile-name-error" message={profileNameError} />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Email
+              <input
+                type="email"
+                autoComplete="email"
+                value={email}
+                required
+                aria-invalid={Boolean(profileEmailError)}
+                aria-describedby={profileEmailError ? "profile-email-error" : undefined}
+                disabled={isSavingProfile}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  setProfileFeedback(null)
+                  setProfileEmailError("")
+                }}
+                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+              />
+              <FieldErrorMessage id="profile-email-error" message={profileEmailError} />
             </label>
 
             <label className="grid gap-2 text-sm font-medium">
