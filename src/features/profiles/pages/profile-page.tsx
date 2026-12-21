@@ -214,14 +214,12 @@ export default function ProfilePage() {
                 setUser({
                   ...user,
                   name: profileName,
-                  email: profileEmail,
-                  ...(emailChanged ? { isVerified: false } : {}),
                 })
                 setName(profileName)
                 setEmail(profileEmail)
                 setProfileFeedback({
                   message: emailChanged
-                    ? `${response.data.message || "Profile updated successfully."} Please verify your new email address again.`
+                    ? `${response.data.message || "Profile updated successfully."} Verify your new email address to finish changing it.`
                     : response.data.message || "Profile updated successfully.",
                   type: "success",
                 })
