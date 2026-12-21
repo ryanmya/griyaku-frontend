@@ -2,12 +2,7 @@ import axios from "axios"
 import { z } from "zod"
 import type { HostProperty } from "../types"
 import { apiClient } from "@/lib/api-client"
-
-const categoryTypeLabels = {
-  VILLA: "Villa",
-  APARTMENT: "Apartment",
-  HOUSE: "House",
-} as const
+import { categoryTypeLabels } from "./categories"
 
 export type CreatePropertyRoomsPayload = {
   categoryId: string
