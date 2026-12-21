@@ -9,6 +9,13 @@ export const apiClient = axios.create({
   withCredentials: true,
 })
 
+export function getErrorMessage(error: unknown, fallback = "Terjadi kesalahan") {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data.message ?? fallback
+  }
+  return error instanceof Error ? error.message : fallback
+}
+
 apiClient.interceptors.request.use((config) => {
   if (!config.url?.includes("/api/auth/refresh")) {
     const accessToken = useAuthStore.getState().accessToken
