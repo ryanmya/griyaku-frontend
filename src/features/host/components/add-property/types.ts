@@ -2,10 +2,12 @@ export type PropertyDraft = {
   name: string
   category: string
   description: string
+  address: string
   province: string
   city: string
   latitude: string
   longitude: string
+  pictureFiles: File[]
 }
 
 export type RoomDraft = {
@@ -14,7 +16,7 @@ export type RoomDraft = {
   price: string
   description: string
   capacity: string
-  pictureNames: string[]
+  pictureFiles: File[]
 }
 
 export type PropertyStep = 1 | 2 | 3

@@ -60,12 +60,14 @@ export function PropertyCreationStepper({ currentStep }: { currentStep: Property
 
 export function PropertyPreview({
   property,
+  categoryLabel,
   pictureNames,
   rooms,
   onEditProperty,
   onEditRooms,
 }: {
   property: PropertyDraft
+  categoryLabel: string
   pictureNames: string[]
   rooms: RoomDraft[]
   onEditProperty: () => void
@@ -89,6 +91,7 @@ export function PropertyPreview({
             <p className="mt-1 text-sm text-muted-foreground">
               {property.city}, {property.province}
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">{property.address}</p>
           </div>
           <button
             type="button"
@@ -100,11 +103,7 @@ export function PropertyPreview({
         </div>
 
         <div className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
-          <PreviewDetail label="Category" value={property.category} />
-          <PreviewDetail
-            label="Coordinates"
-            value={`${property.latitude}, ${property.longitude}`}
-          />
+          <PreviewDetail label="Category" value={categoryLabel} />
           <PreviewDetail
             label="Description"
             value={property.description}
@@ -152,7 +151,10 @@ export function PropertyPreview({
               <p className="mt-3 text-sm leading-5 text-muted-foreground">{room.description}</p>
               <div className="mt-3 border-t border-border pt-3">
                 <p className="text-xs font-semibold text-muted-foreground">ROOM PICTURES</p>
-                <PictureNames names={room.pictureNames} emptyText="No room pictures selected." />
+                <PictureNames
+                  names={room.pictureFiles.map((file) => file.name)}
+                  emptyText="No room pictures selected."
+                />
               </div>
             </div>
           ))}
@@ -174,7 +176,7 @@ function PreviewDetail({
   return (
     <div className={className}>
       <p className="text-xs font-semibold text-muted-foreground">{label.toUpperCase()}</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm leading-5">{value}</p>
+      <p className="mt-1 text-sm leading-5 whitespace-pre-wrap">{value}</p>
     </div>
   )
 }

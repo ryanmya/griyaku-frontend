@@ -10,6 +10,13 @@ export const hostRoutes: RouteObject[] = [
     },
   },
   {
+    path: paths.hostPropertyDetails,
+    lazy: async () => {
+      const module = await import("./pages/property-details-page")
+      return { Component: module.default }
+    },
+  },
+  {
     path: paths.hostHome,
     lazy: async () => {
       const module = await import("./pages/host-home-page")

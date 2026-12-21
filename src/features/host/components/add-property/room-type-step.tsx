@@ -1,22 +1,18 @@
-import { FieldWarning } from "./location-reference-input"
-import type { FieldErrors, RoomDraft } from "./types"
-import { formatPriceInput } from "./utils"
+import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import type { AddPropertyValues } from "../../schemas"
+import { createRoomDraft, formatPriceInput } from "./utils"
 
-type RoomTypeStepProps = {
-  rooms: RoomDraft[]
-  fieldErrors: FieldErrors
-  onAddRoom: () => void
-  onRemoveRoom: (roomId: string) => void
-  onUpdateRoom: (roomId: string, updates: Partial<RoomDraft>) => void
-}
+export function RoomTypeStep() {
+  const { control } = useFormContext<AddPropertyValues>()
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "rooms",
+    keyName: "fieldKey",
+  })
+  const rooms = useWatch({ control, name: "rooms" })
 
-export function RoomTypeStep({
-  rooms,
-  fieldErrors,
-  onAddRoom,
-  onRemoveRoom,
-  onUpdateRoom,
-}: RoomTypeStepProps) {
   return (
     <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -28,7 +24,7 @@ export function RoomTypeStep({
         </div>
         <button
           type="button"
-          onClick={onAddRoom}
+          onClick={() => append(createRoomDraft())}
           className="h-9 shrink-0 rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted"
         >
           + Add room type
@@ -36,9 +32,9 @@ export function RoomTypeStep({
       </div>
 
       <div className="mt-5 space-y-4">
-        {rooms.map((room, index) => (
+        {fields.map((room, index) => (
           <section
-            key={room.id}
+            key={room.fieldKey}
             aria-labelledby={`room-title-${room.id}`}
             className="rounded-2xl border border-border bg-background p-4 sm:p-5"
           >
@@ -48,13 +44,13 @@ export function RoomTypeStep({
                   ROOM {String(index + 1).padStart(2, "0")}
                 </p>
                 <h3 id={`room-title-${room.id}`} className="mt-1 font-bold">
-                  {room.name || "New room type"}
+                  {rooms[index]?.name || "New room type"}
                 </h3>
               </div>
-              {rooms.length > 1 && (
+              {fields.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => onRemoveRoom(room.id)}
+                  onClick={() => remove(index)}
                   aria-label={`Remove room ${index + 1}`}
                   className="grid size-9 place-items-center rounded-full text-lg text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive"
                 >
@@ -64,119 +60,112 @@ export function RoomTypeStep({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-medium">
-                Room type or name
-                <input
-                  required
-                  value={room.name}
-                  onChange={(event) => onUpdateRoom(room.id, { name: event.target.value })}
-                  placeholder="e.g. Deluxe King"
-                  aria-invalid={Boolean(fieldErrors[`${room.id}.name`])}
-                  aria-describedby={
-                    fieldErrors[`${room.id}.name`] ? `${room.id}-name-error` : undefined
-                  }
-                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-                />
-                <FieldWarning
-                  id={`${room.id}-name-error`}
-                  message={fieldErrors[`${room.id}.name`]}
-                />
-              </label>
+              <FormField
+                control={control}
+                name={`rooms.${index}.name` as const}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Room type or name</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        placeholder="e.g. Deluxe King"
+                        className="h-11 rounded-xl bg-background px-3 text-sm"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-              <label className="grid gap-1.5 text-sm font-medium">
-                Price per night (IDR)
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formatPriceInput(room.price)}
-                  onChange={(event) =>
-                    onUpdateRoom(room.id, { price: event.target.value.replace(/\D/g, "") })
-                  }
-                  placeholder="450.000"
-                  aria-invalid={Boolean(fieldErrors[`${room.id}.price`])}
-                  aria-describedby={
-                    fieldErrors[`${room.id}.price`] ? `${room.id}-price-error` : undefined
-                  }
-                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-                />
-                <FieldWarning
-                  id={`${room.id}-price-error`}
-                  message={fieldErrors[`${room.id}.price`]}
-                />
-              </label>
+              <FormField
+                control={control}
+                name={`rooms.${index}.price` as const}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Price per night (IDR)</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        inputMode="numeric"
+                        onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
+                        value={formatPriceInput(field.value)}
+                        placeholder="450.000"
+                        className="h-11 rounded-xl bg-background px-3 text-sm"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-              <label className="grid gap-1.5 text-sm font-medium">
-                Capacity (guests)
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  value={room.capacity}
-                  onChange={(event) =>
-                    onUpdateRoom(room.id, { capacity: event.target.value })
-                  }
-                  placeholder="2"
-                  aria-invalid={Boolean(fieldErrors[`${room.id}.capacity`])}
-                  aria-describedby={
-                    fieldErrors[`${room.id}.capacity`]
-                      ? `${room.id}-capacity-error`
-                      : undefined
-                  }
-                  className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-                />
-                <FieldWarning
-                  id={`${room.id}-capacity-error`}
-                  message={fieldErrors[`${room.id}.capacity`]}
-                />
-              </label>
+              <FormField
+                control={control}
+                name={`rooms.${index}.capacity` as const}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Capacity (guests)</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="2"
+                        className="h-11 rounded-xl bg-background px-3 text-sm"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-                Description
-                <textarea
-                  required
-                  rows={3}
-                  value={room.description}
-                  onChange={(event) =>
-                    onUpdateRoom(room.id, { description: event.target.value })
-                  }
-                  placeholder="Describe the beds, room amenities, and view."
-                  aria-invalid={Boolean(fieldErrors[`${room.id}.description`])}
-                  aria-describedby={
-                    fieldErrors[`${room.id}.description`]
-                      ? `${room.id}-description-error`
-                      : undefined
-                  }
-                  className="resize-y rounded-xl border border-input bg-background px-3 py-2 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-                />
-                <FieldWarning
-                  id={`${room.id}-description-error`}
-                  message={fieldErrors[`${room.id}.description`]}
-                />
-              </label>
+              <FormField
+                control={control}
+                name={`rooms.${index}.description` as const}
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2">
+                    <FormLabel>Description (optional)</FormLabel>
+                    <FormControl>
+                      <textarea
+                        {...field}
+                        rows={3}
+                        placeholder="Describe the beds, room amenities, and view."
+                        className="resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-              <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-                Room pictures
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(event) =>
-                    onUpdateRoom(room.id, {
-                      pictureNames: Array.from(event.currentTarget.files ?? []).map(
-                        (file) => file.name,
-                      ),
-                    })
-                  }
-                  className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
-                />
-                <span className="text-xs font-normal text-muted-foreground">
-                  {room.pictureNames.length > 0
-                    ? `${room.pictureNames.length} picture${room.pictureNames.length === 1 ? "" : "s"} selected`
-                    : "You can select multiple images for this room."}
-                </span>
-              </label>
+              <FormField
+                control={control}
+                name={`rooms.${index}.pictureFiles` as const}
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2">
+                    <FormLabel>Room pictures (max 5)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onBlur={field.onBlur}
+                        onChange={(event) =>
+                          field.onChange(Array.from(event.currentTarget.files ?? []))
+                        }
+                        className="h-auto min-h-11 rounded-xl bg-background px-3 py-1.5"
+                      />
+                    </FormControl>
+                    <p className="text-xs font-normal text-muted-foreground">
+                      {field.value.length > 0
+                        ? `${field.value.length} of 5 pictures selected`
+                        : "Select up to 5 images for this room."}
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
           </section>
         ))}

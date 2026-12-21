@@ -20,3 +20,9 @@ export function toCurrency(value: number) {
     maximumFractionDigits: 0,
   }).format(value)
 }
+
+export function toNumberWithThousandsSeparator(value: number) {
+  return new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 0,
+  }).format(value)
+}

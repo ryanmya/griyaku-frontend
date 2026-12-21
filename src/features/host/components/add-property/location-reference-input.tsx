@@ -1,14 +1,4 @@
-import { useState } from "react"
-
-export function FieldWarning({ id, message }: { id: string; message?: string }) {
-  if (!message) return null
-
-  return (
-    <span id={id} className="text-xs font-normal text-destructive">
-      {message}
-    </span>
-  )
-}
+import { useState, type Ref } from "react"
 
 export function LocationReferenceInput({
   id,
@@ -18,6 +8,8 @@ export function LocationReferenceInput({
   disabled,
   error,
   errorId,
+  inputRef,
+  onBlur,
   onChange,
   onSelect,
 }: {
@@ -26,8 +18,10 @@ export function LocationReferenceInput({
   options: string[]
   placeholder: string
   disabled: boolean
-  error?: string
+  error?: boolean | string
   errorId: string
+  inputRef?: Ref<HTMLInputElement>
+  onBlur?: () => void
   onChange: (value: string) => void
   onSelect: (value: string) => void
 }) {
@@ -35,9 +29,7 @@ export function LocationReferenceInput({
   const [activeIndex, setActiveIndex] = useState(-1)
   const normalizedValue = value.trim().toLocaleLowerCase()
   const suggestions = normalizedValue
-    ? options
-        .filter((option) => option.toLocaleLowerCase().includes(normalizedValue))
-        .slice(0, 8)
+    ? options.filter((option) => option.toLocaleLowerCase().includes(normalizedValue)).slice(0, 8)
     : []
   const listboxId = `${id}-suggestions`
 
@@ -50,6 +42,7 @@ export function LocationReferenceInput({
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         role="combobox"
@@ -70,7 +63,10 @@ export function LocationReferenceInput({
         onFocus={() => {
           if (value.trim()) setIsOpen(true)
         }}
-        onBlur={() => setIsOpen(false)}
+        onBlur={() => {
+          setIsOpen(false)
+          onBlur?.()
+        }}
         onChange={(event) => {
           onChange(event.target.value)
           setActiveIndex(-1)
@@ -86,9 +82,7 @@ export function LocationReferenceInput({
           } else if (event.key === "ArrowUp" && suggestions.length > 0) {
             event.preventDefault()
             setIsOpen(true)
-            setActiveIndex((current) =>
-              current <= 0 ? suggestions.length - 1 : current - 1,
-            )
+            setActiveIndex((current) => (current <= 0 ? suggestions.length - 1 : current - 1))
           } else if (event.key === "Enter" && isOpen && suggestions.length > 0) {
             event.preventDefault()
             const suggestion = suggestions[activeIndex] ?? suggestions[0]
@@ -97,7 +91,7 @@ export function LocationReferenceInput({
             setIsOpen(false)
           }
         }}
-        className="h-11 w-full rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+        className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-normal placeholder:text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
       />
       {isOpen && !disabled && value.trim() && (
         <div
