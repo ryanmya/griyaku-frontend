@@ -1,50 +1,78 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { Link, Navigate, useNavigate } from "react-router"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useForm, useWatch } from "react-hook-form"
+import { Form } from "@/components/ui/form"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
-import { getIndonesianRegencies, type IndonesianRegency } from "../api"
+import { getErrorMessage } from "@/lib/api-client"
+import { createPropertyRooms } from "../api/properties"
+import { getUserPropertyCategories, type UserPropertyCategory } from "../api/categories"
+import {
+  getIndonesianRegencies,
+  type IndonesianRegency,
+} from "@/lib/external-api/indonesian-regencies"
 import { PropertyFormStep } from "../components/add-property/property-form-step"
 import {
   PropertyCreationStepper,
   PropertyPreview,
 } from "../components/add-property/property-preview"
 import { RoomTypeStep } from "../components/add-property/room-type-step"
-import type {
-  FieldErrors,
-  PropertyDraft,
-  PropertyStep,
-  RoomDraft,
-} from "../components/add-property/types"
-import {
-  createRoomDraft,
-  propertyCategories,
-  validatePropertyFields,
-  validateRoomFields,
-} from "../components/add-property/utils"
-import type { HostProperty } from "../types"
+import type { PropertyStep } from "../components/add-property/types"
+import { createRoomDraft } from "../components/add-property/utils"
+import { addPropertySchema, type AddPropertyValues } from "../schemas"
 
 export default function AddPropertyPage() {
   const user = useAuthStore((state) => state.user)
   const navigate = useNavigate()
   const [currentStep, setCurrentStep] = useState<PropertyStep>(1)
-  const [property, setProperty] = useState<PropertyDraft>({
-    name: "",
-    category: propertyCategories[0] ?? "",
-    description: "",
-    province: "",
-    city: "",
-    latitude: "",
-    longitude: "",
+  const [isSubmittingProperty, setIsSubmittingProperty] = useState(false)
+  const [initialRoom] = useState(createRoomDraft)
+  const form = useForm<AddPropertyValues>({
+    resolver: zodResolver(addPropertySchema),
+    mode: "onSubmit",
+    defaultValues: {
+      name: "",
+      category: "",
+      description: "",
+      address: "",
+      province: "",
+      city: "",
+      latitude: "",
+      longitude: "",
+      pictureFiles: [],
+      rooms: [initialRoom],
+    },
   })
+  const values = useWatch({ control: form.control }) as AddPropertyValues
   const [provinceQuery, setProvinceQuery] = useState("")
   const [cityQuery, setCityQuery] = useState("")
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [pictureNames, setPictureNames] = useState<string[]>([])
-  const [rooms, setRooms] = useState<RoomDraft[]>([createRoomDraft()])
   const [regencies, setRegencies] = useState<IndonesianRegency[]>([])
   const [isLoadingRegencies, setIsLoadingRegencies] = useState(true)
   const [regenciesError, setRegenciesError] = useState("")
   const [regenciesRetry, setRegenciesRetry] = useState(0)
+  const [categories, setCategories] = useState<UserPropertyCategory[]>([])
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true)
+  const [categoriesError, setCategoriesError] = useState("")
+  const [categoriesRetry, setCategoriesRetry] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setIsLoadingCategories(true)
+    setCategoriesError("")
+
+    getUserPropertyCategories(controller.signal)
+      .then(setCategories)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setCategoriesError(getErrorMessage(error, "Unable to load categories."))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingCategories(false)
+      })
+
+    return () => controller.abort()
+  }, [categoriesRetry])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,116 +97,123 @@ export default function AddPropertyPage() {
     (first, second) => first.localeCompare(second),
   )
   const cities = regencies
-    .filter((regency) => regency.parent_name_en === property.province)
+    .filter((regency) => regency.parent_name_en === values.province)
     .sort((first, second) => first.name_en.localeCompare(second.name_en))
+  const getCategoryLabel = (categoryId: string) => {
+    const category = categories.find((item) => item.id === categoryId)
+    return category ? `${category.name} - ${category.categoryType}` : ""
+  }
+  const submitButtonLabel = isSubmittingProperty
+    ? "Creating property..."
+    : currentStep === 1
+      ? "Continue to room type"
+      : currentStep === 2
+        ? "Preview property"
+        : "Create property"
 
   if (!user || user.role !== "TENANT") {
     return <Navigate to={paths.home} replace />
   }
 
-  const clearFieldError = (field: string) => {
-    setFieldErrors((current) => {
-      if (!current[field]) return current
-      const next = { ...current }
-      delete next[field]
-      return next
-    })
-  }
-
-  const updatePropertyField = (field: keyof PropertyDraft, value: string) => {
-    setProperty((current) => ({ ...current, [field]: value }))
-    clearFieldError(field)
-  }
-
-  const handleProvinceChange = (province: string) => {
+  const handleProvinceSelect = (province: string) => {
+    form.setValue("province", province, { shouldDirty: true, shouldValidate: true })
+    form.setValue("city", "", { shouldDirty: true })
+    form.setValue("latitude", "")
+    form.setValue("longitude", "")
+    form.clearErrors(["province", "city"])
     setProvinceQuery(province)
     setCityQuery("")
-    setProperty((current) => ({ ...current, province, city: "", latitude: "", longitude: "" }))
-    for (const field of ["province", "city", "latitude", "longitude"]) {
-      clearFieldError(field)
-    }
   }
 
   const handleProvinceQueryChange = (query: string) => {
     setProvinceQuery(query)
     setCityQuery("")
-    setProperty((current) => ({ ...current, province: "", city: "", latitude: "", longitude: "" }))
-    for (const field of ["province", "city", "latitude", "longitude"]) {
-      clearFieldError(field)
-    }
+    form.setValue("province", "", { shouldDirty: true })
+    form.setValue("city", "", { shouldDirty: true })
+    form.setValue("latitude", "")
+    form.setValue("longitude", "")
+    form.clearErrors(["province", "city"])
   }
 
-  const handleCityChange = (city: string) => {
+  const handleCitySelect = (city: string) => {
     const selectedCity = cities.find((regency) => regency.name_en === city)
+    form.setValue("city", city, { shouldDirty: true, shouldValidate: true })
+    form.setValue("latitude", selectedCity ? String(selectedCity.lat) : "")
+    form.setValue("longitude", selectedCity ? String(selectedCity.lon) : "")
+    form.clearErrors("city")
     setCityQuery(city)
-    setProperty((current) => ({
-      ...current,
-      city,
-      latitude: selectedCity ? String(selectedCity.lat) : "",
-      longitude: selectedCity ? String(selectedCity.lon) : "",
-    }))
-    for (const field of ["city", "latitude", "longitude"]) {
-      clearFieldError(field)
-    }
   }
 
   const handleCityQueryChange = (query: string) => {
     setCityQuery(query)
-    setProperty((current) => ({ ...current, city: "", latitude: "", longitude: "" }))
-    for (const field of ["city", "latitude", "longitude"]) {
-      clearFieldError(field)
+    form.setValue("city", "", { shouldDirty: true })
+    form.setValue("latitude", "")
+    form.setValue("longitude", "")
+    form.clearErrors("city")
+  }
+
+  const createProperty = async (property: AddPropertyValues) => {
+    setIsSubmittingProperty(true)
+
+    try {
+      await createPropertyRooms({
+        categoryId: property.category,
+        name: property.name.trim(),
+        description: property.description.trim(),
+        province: property.province.trim(),
+        city: property.city.trim(),
+        address: property.address.trim(),
+        latitude: property.latitude,
+        longitude: property.longitude,
+        propertyPictures: property.pictureFiles,
+        rooms: property.rooms.map((room) => ({
+          name: room.name.trim(),
+          ...(room.description.trim() ? { description: room.description.trim() } : {}),
+          basePrice: Number(room.price),
+          capacity: Number(room.capacity),
+          roomPictures: room.pictureFiles,
+        })),
+      })
+
+      navigate(paths.hostHome, { replace: true })
+    } catch (error) {
+      console.error("Error creating property:", error)
+      navigate(paths.hostHome, {
+        state: {
+          propertyCreationError:
+            getErrorMessage(error, "Unable to create the property.") ||
+            "Unable to create the property.",
+        },
+      })
     }
   }
 
-  const updateRoom = (roomId: string, updates: Partial<RoomDraft>) => {
-    setRooms((current) =>
-      current.map((room) => (room.id === roomId ? { ...room, ...updates } : room)),
-    )
-    Object.keys(updates).forEach((field) => clearFieldError(`${roomId}.${field}`))
-  }
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const submitStep = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-
     if (currentStep === 1) {
-      const errors = validatePropertyFields(property, provinceQuery, cityQuery)
-      setFieldErrors(errors)
-      if (Object.keys(errors).length > 0) return
-      setCurrentStep(2)
+      if (!provinceQuery.trim()) {
+        form.setError("province", { message: "Province is required." })
+      }
+      if (!cityQuery.trim()) {
+        form.setError("city", { message: "City is required." })
+      }
+      const valid = await form.trigger([
+        "name",
+        "category",
+        "address",
+        "province",
+        "city",
+        "description",
+        "pictureFiles",
+      ])
+      if (valid && provinceQuery.trim() && cityQuery.trim()) setCurrentStep(2)
       return
     }
-
     if (currentStep === 2) {
-      const errors = validateRoomFields(rooms)
-      setFieldErrors(errors)
-      if (Object.keys(errors).length > 0) return
-      setCurrentStep(3)
+      if (await form.trigger("rooms")) setCurrentStep(3)
       return
     }
-
-    const newProperty: HostProperty = {
-      id: `property-${Date.now()}`,
-      name: property.name.trim(),
-      category: property.category,
-      description: property.description.trim(),
-      province: property.province.trim(),
-      city: property.city.trim(),
-      latitude: Number(property.latitude),
-      longitude: Number(property.longitude),
-      location: `${property.city.trim()}, ${property.province.trim()}`,
-      pictureName: pictureNames[0] ?? "",
-      pictureNames,
-      rooms: rooms.map((room) => ({
-        id: room.id.replace("room-draft-", "room-"),
-        name: room.name.trim(),
-        price: Number(room.price),
-        description: room.description.trim(),
-        capacity: Number(room.capacity),
-        pictureNames: room.pictureNames,
-      })),
-    }
-
-    navigate(paths.hostHome, { state: { createdProperty: newProperty } })
+    await form.handleSubmit(createProperty)(event)
   }
 
   return (
@@ -216,80 +251,72 @@ export default function AddPropertyPage() {
 
       <PropertyCreationStepper currentStep={currentStep} />
 
-      <form noValidate className="mt-6 space-y-6" onSubmit={handleSubmit}>
-        {currentStep === 1 && (
-          <PropertyFormStep
-            property={property}
-            provinceQuery={provinceQuery}
-            cityQuery={cityQuery}
-            pictureNames={pictureNames}
-            fieldErrors={fieldErrors}
-            provinces={provinces}
-            cities={cities}
-            isLoadingRegencies={isLoadingRegencies}
-            regenciesError={regenciesError}
-            onPropertyFieldChange={updatePropertyField}
-            onProvinceQueryChange={handleProvinceQueryChange}
-            onProvinceSelect={handleProvinceChange}
-            onCityQueryChange={handleCityQueryChange}
-            onCitySelect={handleCityChange}
-            onRetryRegencies={() => setRegenciesRetry((attempt) => attempt + 1)}
-            onPictureNamesChange={setPictureNames}
-          />
-        )}
+      <Form {...form}>
+        <form noValidate className="mt-6 space-y-6" onSubmit={submitStep}>
+          {currentStep === 1 && (
+            <PropertyFormStep
+              categories={categories}
+              isLoadingCategories={isLoadingCategories}
+              categoriesError={categoriesError}
+              onRetryCategories={() => setCategoriesRetry((attempt) => attempt + 1)}
+              provinceQuery={provinceQuery}
+              cityQuery={cityQuery}
+              provinces={provinces}
+              cities={cities}
+              isLoadingRegencies={isLoadingRegencies}
+              regenciesError={regenciesError}
+              onProvinceQueryChange={handleProvinceQueryChange}
+              onProvinceSelect={handleProvinceSelect}
+              onCityQueryChange={handleCityQueryChange}
+              onCitySelect={handleCitySelect}
+              onRetryRegencies={() => setRegenciesRetry((attempt) => attempt + 1)}
+            />
+          )}
 
-        {currentStep === 2 && (
-          <RoomTypeStep
-            rooms={rooms}
-            fieldErrors={fieldErrors}
-            onAddRoom={() => setRooms((current) => [...current, createRoomDraft()])}
-            onRemoveRoom={(roomId) =>
-              setRooms((current) => current.filter((room) => room.id !== roomId))
-            }
-            onUpdateRoom={updateRoom}
-          />
-        )}
+          {currentStep === 2 && <RoomTypeStep />}
 
-        {currentStep === 3 && (
-          <PropertyPreview
-            property={property}
-            pictureNames={pictureNames}
-            rooms={rooms}
-            onEditProperty={() => setCurrentStep(1)}
-            onEditRooms={() => setCurrentStep(2)}
-          />
-        )}
+          {currentStep === 3 && (
+            <PropertyPreview
+              property={values}
+              categoryLabel={getCategoryLabel(values.category)}
+              pictureNames={values.pictureFiles.map((file) => file.name)}
+              rooms={values.rooms.map((room) => ({
+                ...room,
+                pictureNames: room.pictureFiles.map((file) => file.name),
+              }))}
+              onEditProperty={() => setCurrentStep(1)}
+              onEditRooms={() => setCurrentStep(2)}
+            />
+          )}
 
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-4 backdrop-blur sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
-          <Link
-            to={paths.hostHome}
-            className="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-muted"
-          >
-            Cancel
-          </Link>
-          <div className="flex gap-2">
-            {currentStep > 1 && (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((current) => (current === 3 ? 2 : 1))}
-                className="h-11 rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-muted"
-              >
-                Back
-              </button>
-            )}
-            <button
-              type="submit"
-              className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
+          <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-4 backdrop-blur sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
+            <Link
+              to={paths.hostHome}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-muted"
             >
-              {currentStep === 1
-                ? "Continue to room type"
-                : currentStep === 2
-                  ? "Preview property"
-                  : "Create property"}
-            </button>
+              Cancel
+            </Link>
+            <div className="flex gap-2">
+              {currentStep > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep((current) => (current === 3 ? 2 : 1))}
+                  className="h-11 rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-muted"
+                >
+                  Back
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmittingProperty}
+                className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitButtonLabel}
+              </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </Form>
     </main>
   )
 }

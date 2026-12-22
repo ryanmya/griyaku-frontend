@@ -1,113 +1,119 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate } from "react-router"
+import GriyaLoader from "@/components/shared/griya-loader"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
-import type { HostProperty, HostRoom } from "../types"
+import { getErrorMessage } from "@/lib/api-client"
+import {
+  createCategory,
+  getUserPropertyCategories,
+  updateCategory,
+  type UserPropertyCategory,
+} from "../api/categories"
+import { deletePropertyFromHost, getHostProperties } from "../api/properties"
+import type { HostProperty } from "../types"
 import { HostHomeManagement } from "../components/host-home/host-home-management"
-import { PropertyEditModal } from "../components/host-home/property-edit-modal"
+import { DeletePropertyDialog } from "../components/host-home/delete-property-dialog"
 import { MetricCard } from "../components/host-home/property-card"
-import type {
-  FieldErrors,
-  ManagementTab,
-  PeakRate,
-  PropertyForm,
-  RateForm,
-  RoomForm,
-} from "../components/host-home/types"
-
-const initialCategories = ["Villa", "Guest House", "Apartment"]
-
-const initialProperties: HostProperty[] = [
-  {
-    id: "property-1",
-    name: "Malioboro Garden Stay",
-    category: "Guest House",
-    location: "Yogyakarta",
-    description: "A quiet stay close to the city center, with a leafy shared garden.",
-    pictureName: "",
-    rooms: [
-      {
-        id: "room-1",
-        name: "Garden King",
-        price: 450000,
-        description: "King bed, garden view, and private bathroom.",
-      },
-      {
-        id: "room-2",
-        name: "Twin Room",
-        price: 380000,
-        description: "Two single beds with a comfortable work corner.",
-      },
-    ],
-  },
-  {
-    id: "property-2",
-    name: "Sagara Residence",
-    category: "Apartment",
-    location: "Bandung",
-    description: "Modern apartment with an open city view and easy transit access.",
-    pictureName: "",
-    rooms: [
-      {
-        id: "room-3",
-        name: "Studio Suite",
-        price: 520000,
-        description: "A bright studio with a kitchenette and balcony.",
-      },
-    ],
-  },
-]
+import type { CategoryDetails, ManagementTab, PeakRate } from "../components/host-home/types"
+import type { CategoryEditValues, CategoryValues, SeasonalRateValues } from "../schemas"
 
 export default function HostHomePage() {
   const user = useAuthStore((state) => state.user)
   const location = useLocation()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<ManagementTab>("properties")
-  const [properties, setProperties] = useState(initialProperties)
-  const [categories, setCategories] = useState(initialCategories)
+  const [properties, setProperties] = useState<HostProperty[]>([])
+  const [propertiesPageLoaded, setPropertiesPageLoaded] = useState<number | null>(null)
+  const [propertiesLoadFailure, setPropertiesLoadFailure] = useState<{
+    page: number
+    message: string
+  } | null>(null)
+  const [totalProperties, setTotalProperties] = useState(0)
+  const [pageCount, setPageCount] = useState(1)
+  const [categories, setCategories] = useState<string[]>([])
+  const [propertyCategoryOptions, setPropertyCategoryOptions] = useState<UserPropertyCategory[]>([])
+  const [propertyCategoryLoadError, setPropertyCategoryLoadError] = useState("")
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("All categories")
   const [sortBy, setSortBy] = useState<"name" | "price-low" | "price-high">("name")
   const [page, setPage] = useState(1)
-  const [expandedPropertyId, setExpandedPropertyId] = useState<string | null>(null)
-  const [propertyModalOpen, setPropertyModalOpen] = useState(false)
-  const [editingPropertyId, setEditingPropertyId] = useState<string | null>(null)
-  const [propertyForm, setPropertyForm] = useState<PropertyForm>({
-    name: "",
-    category: initialCategories[0] ?? "",
-    location: "",
-    description: "",
-    pictureName: "",
+  const isLoadingProperties = propertiesPageLoaded !== page
+  const propertiesLoadError =
+    propertiesLoadFailure?.page === page ? propertiesLoadFailure.message : ""
+  const [propertyCreationError] = useState(() => {
+    const navigationState = location.state as { propertyCreationError?: string } | null
+    return navigationState?.propertyCreationError ?? ""
   })
-  const [propertyFormErrors, setPropertyFormErrors] = useState<FieldErrors>({})
-  const [roomForm, setRoomForm] = useState<RoomForm>({ name: "", price: "", description: "" })
-  const [roomFormErrors, setRoomFormErrors] = useState<FieldErrors>({})
-  const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
-  const [newCategory, setNewCategory] = useState("")
-  const [newCategoryError, setNewCategoryError] = useState("")
+  const [propertyDeleteFeedback, setPropertyDeleteFeedback] = useState<{
+    message: string
+    type: "success" | "error"
+  } | null>(null)
+  const [propertyToDelete, setPropertyToDelete] = useState<HostProperty | null>(null)
+  const [isDeletingProperty, setIsDeletingProperty] = useState(false)
+  const [propertyDeleteError, setPropertyDeleteError] = useState("")
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false)
+  const [categoryDetails, setCategoryDetails] = useState<Record<string, CategoryDetails>>({})
   const [editingCategory, setEditingCategory] = useState<string | null>(null)
-  const [categoryDraft, setCategoryDraft] = useState("")
-  const [categoryDraftError, setCategoryDraftError] = useState("")
-  const [availabilityPropertyId, setAvailabilityPropertyId] = useState(
-    initialProperties[0]?.id ?? "",
-  )
-  const [availabilityRoomId, setAvailabilityRoomId] = useState(
-    initialProperties[0]?.rooms[0]?.id ?? "",
-  )
+  const [isSavingCategory, setIsSavingCategory] = useState(false)
+  const [availabilityPropertyId, setAvailabilityPropertyId] = useState("")
+  const [availabilityRoomId, setAvailabilityRoomId] = useState("")
   const [calendarMonth, setCalendarMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   )
   const [unavailableDates, setUnavailableDates] = useState<string[]>([])
   const [peakRates, setPeakRates] = useState<PeakRate[]>([])
-  const [rateForm, setRateForm] = useState<RateForm>({
-    name: "",
-    startDate: "",
-    endDate: "",
-    adjustment: "percentage",
-    value: "",
-  })
-  const [rateError, setRateError] = useState("")
-  const [rateFieldErrors, setRateFieldErrors] = useState<FieldErrors>({})
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getUserPropertyCategories(controller.signal)
+      .then((userCategories) => {
+        setPropertyCategoryOptions(userCategories)
+        setCategories(userCategories.map(({ name }) => name))
+        setCategoryDetails(
+          Object.fromEntries(
+            userCategories.map(({ id, name, categoryType, description, propertyCount }) => [
+              name,
+              { id, name, categoryType, description: description ?? "", propertyCount },
+            ]),
+          ),
+        )
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setPropertyCategoryLoadError(getErrorMessage(error, "Unable to load categories."))
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getHostProperties(page, controller.signal)
+      .then(({ properties: loadedProperties, meta }) => {
+        if (controller.signal.aborted) return
+        setProperties(loadedProperties)
+        setTotalProperties(meta.total)
+        setPageCount(Math.max(1, meta.totalPages))
+        setPropertiesLoadFailure(null)
+        setPropertiesPageLoaded(page)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setPropertiesLoadFailure({
+            page,
+            message: getErrorMessage(error, "Unable to load properties."),
+          })
+          setPropertiesPageLoaded(page)
+        }
+      })
+
+    return () => controller.abort()
+  }, [page])
 
   const filteredProperties = useMemo(() => {
     const filtered = properties.filter((property) => {
@@ -115,15 +121,14 @@ export default function HostHomePage() {
         .toLowerCase()
         .includes(search.toLowerCase())
       const matchesCategory =
-        categoryFilter === "All categories" || property.category === categoryFilter
+        categoryFilter === "All categories" ||
+        (property.categoryLabel ?? property.category) === categoryFilter
       return matchesSearch && matchesCategory
     })
 
     return filtered.sort((first, second) => {
       if (sortBy === "name") return first.name.localeCompare(second.name)
-      const firstPrice = first.rooms.length
-        ? Math.min(...first.rooms.map((room) => room.price))
-        : 0
+      const firstPrice = first.rooms.length ? Math.min(...first.rooms.map((room) => room.price)) : 0
       const secondPrice = second.rooms.length
         ? Math.min(...second.rooms.map((room) => room.price))
         : 0
@@ -131,9 +136,7 @@ export default function HostHomePage() {
     })
   }, [categoryFilter, properties, search, sortBy])
 
-  const pageSize = 4
-  const pageCount = Math.max(1, Math.ceil(filteredProperties.length / pageSize))
-  const visibleProperties = filteredProperties.slice((page - 1) * pageSize, page * pageSize)
+  const visibleProperties = filteredProperties
   const selectedAvailabilityProperty =
     properties.find((property) => property.id === availabilityPropertyId) ?? properties[0]
   const selectedAvailabilityRoom =
@@ -146,164 +149,141 @@ export default function HostHomePage() {
   )
 
   useEffect(() => {
-    const navigationState = location.state as { createdProperty?: HostProperty } | null
-    const createdProperty = navigationState?.createdProperty
-    if (!createdProperty) return
-
-    setProperties((current) =>
-      current.some((property) => property.id === createdProperty.id)
-        ? current
-        : [...current, createdProperty],
-    )
-    navigate(paths.hostHome, { replace: true, state: null })
+    const navigationState = location.state as { propertyCreationError?: string } | null
+    if (navigationState?.propertyCreationError) {
+      navigate(paths.hostHome, { replace: true, state: null })
+    }
   }, [location.key, location.state, navigate])
 
   if (!user || user.role !== "TENANT") {
     return <Navigate to={paths.home} replace />
   }
 
-  const openPropertyModal = (property: HostProperty) => {
-    setEditingPropertyId(property.id)
-    setPropertyFormErrors({})
-    setPropertyForm({
-      name: property.name,
-      category: property.category,
-      location: property.location,
-      description: property.description,
-      pictureName: property.pictureName,
-    })
-    setPropertyModalOpen(true)
-  }
-
-  const saveProperty = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const errors: FieldErrors = {}
-    if (!propertyForm.name.trim()) errors.name = "Property name is required."
-    if (!propertyForm.category.trim()) errors.category = "Category is required."
-    if (!propertyForm.location.trim()) errors.location = "City or area is required."
-    setPropertyFormErrors(errors)
-    if (Object.keys(errors).length > 0) return
-
-    const propertyData = {
-      ...propertyForm,
-      name: propertyForm.name.trim(),
-      location: propertyForm.location.trim(),
-    }
-
-    setProperties((current) =>
-      current.map((property) =>
-        property.id === editingPropertyId ? { ...property, ...propertyData } : property,
-      ),
+  if (isLoadingProperties && propertiesPageLoaded === null) {
+    return (
+      <main className="flex min-h-[75svh] items-center justify-center px-4 py-8">
+        <GriyaLoader className="size-32" label="Loading host workspace..." />
+      </main>
     )
-    setPropertyModalOpen(false)
   }
 
-  const updatePropertyFormField = (field: keyof typeof propertyForm, value: string) => {
-    setPropertyForm((current) => ({ ...current, [field]: value }))
-    setPropertyFormErrors((current) => ({ ...current, [field]: "" }))
+  const openPropertyDetails = (property: HostProperty) => {
+    if (!property.apiId) return
+
+    navigate(paths.hostPropertyDetails.replace(":propertyId", encodeURIComponent(property.apiId)))
   }
 
   const removeProperty = (property: HostProperty) => {
-    if (!window.confirm(`Remove "${property.name}" from your properties?`)) return
-    const remaining = properties.filter((item) => item.id !== property.id)
-    setProperties(remaining)
-    if (expandedPropertyId === property.id) setExpandedPropertyId(null)
-    if (availabilityPropertyId === property.id) {
-      const nextProperty = remaining[0]
-      setAvailabilityPropertyId(nextProperty?.id ?? "")
-      setAvailabilityRoomId(nextProperty?.rooms[0]?.id ?? "")
-    }
+    setPropertyDeleteFeedback(null)
+    setPropertyDeleteError("")
+    setPropertyToDelete(property)
   }
 
-  const saveRoom = (event: FormEvent<HTMLFormElement>, propertyId: string) => {
-    event.preventDefault()
-    const errors: FieldErrors = {}
-    if (!roomForm.name.trim()) errors.name = "Room name is required."
-    const price = Number(roomForm.price)
-    if (!roomForm.price.trim()) {
-      errors.price = "Price is required."
-    } else if (!Number.isFinite(price) || price <= 0) {
-      errors.price = "Enter a price greater than 0."
-    }
-    setRoomFormErrors(errors)
-    if (Object.keys(errors).length > 0) return
+  const confirmDeleteProperty = async () => {
+    const property = propertyToDelete
+    if (!property || isDeletingProperty) return
 
-    const roomData = {
-      name: roomForm.name.trim(),
-      price,
-      description: roomForm.description.trim(),
-    }
-
-    setProperties((current) =>
-      current.map((property) => {
-        if (property.id !== propertyId) return property
-        const rooms = editingRoomId
-          ? property.rooms.map((room) =>
-              room.id === editingRoomId ? { ...room, ...roomData } : room,
-            )
-          : [...property.rooms, { ...roomData, id: `room-${Date.now()}` }]
-        return { ...property, rooms }
-      }),
-    )
-    setRoomForm({ name: "", price: "", description: "" })
-    setRoomFormErrors({})
-    setEditingRoomId(null)
-  }
-
-  const startRoomEdit = (room: HostRoom) => {
-    setEditingRoomId(room.id)
-    setRoomFormErrors({})
-    setRoomForm({
-      name: room.name,
-      price: String(room.price),
-      description: room.description,
-    })
-  }
-
-  const updateRoomFormField = (field: keyof typeof roomForm, value: string) => {
-    setRoomForm((current) => ({ ...current, [field]: value }))
-    setRoomFormErrors((current) => ({ ...current, [field]: "" }))
-  }
-
-  const addCategory = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const category = newCategory.trim()
-    if (!category) {
-      setNewCategoryError("Category name is required.")
+    if (!property.apiId) {
+      setPropertyDeleteError("This property cannot be deleted because its ID is unavailable.")
       return
     }
-    if (categories.some((item) => item.toLowerCase() === category.toLowerCase())) {
-      setNewCategoryError("This category already exists.")
-      return
+
+    setIsDeletingProperty(true)
+    setPropertyDeleteError("")
+    try {
+      const response = await deletePropertyFromHost(property.apiId)
+      const remaining = properties.filter((item) => item.id !== property.id)
+      setProperties(remaining)
+      setTotalProperties((current) => Math.max(0, current - 1))
+      if (availabilityPropertyId === property.id) {
+        const nextProperty = remaining[0]
+        setAvailabilityPropertyId(nextProperty?.id ?? "")
+        setAvailabilityRoomId(nextProperty?.rooms[0]?.id ?? "")
+      }
+      if (remaining.length === 0 && page > 1) {
+        setPage((current) => current - 1)
+      }
+      setPropertyDeleteFeedback({ message: response, type: "success" })
+      setPropertyToDelete(null)
+    } catch (error: unknown) {
+      setPropertyDeleteError(getErrorMessage(error, "Unable to delete property."))
+    } finally {
+      setIsDeletingProperty(false)
     }
-    setCategories((current) => [...current, category])
-    setNewCategory("")
-    setNewCategoryError("")
   }
 
-  const saveCategory = (oldName: string) => {
-    const category = categoryDraft.trim()
-    if (!category) {
-      setCategoryDraftError("Category name is required.")
+  const addCategory = async (values: CategoryValues) => {
+    setIsCreatingCategory(true)
+    try {
+      const id = await createCategory({
+        categoryType: values.primaryCategory,
+        name: values.name,
+        description: values.description,
+      })
+      setCategories((current) => [...current, values.name])
+      setCategoryDetails((current) => ({
+        ...current,
+        [values.name]: {
+          id,
+          name: values.name,
+          description: values.description,
+          categoryType: values.primaryCategory,
+        },
+      }))
+      if (id) {
+        setPropertyCategoryOptions((current) => [
+          ...current,
+          {
+            id,
+            name: values.name,
+            categoryType: values.primaryCategory,
+            description: values.description,
+          },
+        ])
+      }
       return
+    } catch (error) {
+      return getErrorMessage(error, "Unable to add category.")
+    } finally {
+      setIsCreatingCategory(false)
     }
-    if (
-      categories.some(
-        (item) => item !== oldName && item.toLowerCase() === category.toLowerCase(),
+  }
+
+  const saveCategory = async (oldName: string, values: CategoryEditValues) => {
+    const details = categoryDetails[oldName]
+    if (!details?.id) {
+      return "This category cannot be updated because its ID is unavailable."
+    }
+
+    setIsSavingCategory(true)
+    try {
+      await updateCategory(details.id, {
+        categoryType: details.categoryType,
+        name: values.name,
+        description: values.description,
+      })
+      setCategories((current) => current.map((item) => (item === oldName ? values.name : item)))
+      setCategoryDetails((current) => {
+        const next = { ...current }
+        delete next[oldName]
+        next[values.name] = { ...details, name: values.name, description: values.description }
+        return next
+      })
+      setPropertyCategoryOptions((current) =>
+        current.map((category) =>
+          category.id === details.id ? { ...category, name: values.name } : category,
+        ),
       )
-    ) {
-      setCategoryDraftError("This category already exists.")
+      if (categoryFilter === `${oldName} - ${details.categoryType}`) {
+        setCategoryFilter(`${values.name} - ${details.categoryType}`)
+      }
+      setEditingCategory(null)
       return
+    } catch (error) {
+      return getErrorMessage(error, "Unable to update category.")
+    } finally {
+      setIsSavingCategory(false)
     }
-    setCategories((current) => current.map((item) => (item === oldName ? category : item)))
-    setProperties((current) =>
-      current.map((property) =>
-        property.category === oldName ? { ...property, category } : property,
-      ),
-    )
-    setCategoryDraftError("")
-    if (categoryFilter === oldName) setCategoryFilter(category)
-    setEditingCategory(null)
   }
 
   const toggleUnavailableDate = (date: string) => {
@@ -313,32 +293,9 @@ export default function HostHomePage() {
     )
   }
 
-  const savePeakRate = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setRateError("")
-
-    const errors: FieldErrors = {}
-    if (!rateForm.name.trim()) errors.name = "Rate name is required."
-    if (!rateForm.startDate) errors.startDate = "Start date is required."
-    if (!rateForm.endDate) {
-      errors.endDate = "End date is required."
-    } else if (rateForm.startDate && rateForm.endDate < rateForm.startDate) {
-      errors.endDate = "End date must be on or after the start date."
-    }
-
-    const rateValue = Number(rateForm.value)
-    if (!rateForm.value.trim()) {
-      errors.value = "Rate increase is required."
-    } else if (!Number.isFinite(rateValue) || rateValue <= 0) {
-      errors.value = "Enter a rate increase greater than 0."
-    }
-
-    setRateFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
-
+  const savePeakRate = (values: SeasonalRateValues) => {
     if (!selectedAvailabilityProperty || !selectedAvailabilityRoom) {
-      setRateError("Add a room before setting seasonal rates.")
-      return
+      return "Add a room before setting seasonal rates."
     }
 
     setPeakRates((current) => [
@@ -347,21 +304,13 @@ export default function HostHomePage() {
         id: `rate-${Date.now()}`,
         propertyId: selectedAvailabilityProperty.id,
         roomId: selectedAvailabilityRoom.id,
-        name: rateForm.name.trim(),
-        startDate: rateForm.startDate,
-        endDate: rateForm.endDate,
-        adjustment: rateForm.adjustment,
-        value: rateValue,
+        name: values.name.trim(),
+        startDate: values.startDate,
+        endDate: values.endDate,
+        adjustment: values.adjustment,
+        value: Number(values.value),
       },
     ])
-    setRateForm({
-      name: "",
-      startDate: "",
-      endDate: "",
-      adjustment: "percentage",
-      value: "",
-    })
-    setRateFieldErrors({})
   }
 
   const daysInMonth = new Date(
@@ -410,12 +359,31 @@ export default function HostHomePage() {
         </Link>
       </header>
 
+      {propertyCreationError && (
+        <p
+          role="alert"
+          className="mt-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+        >
+          Property creation failed: {propertyCreationError}
+        </p>
+      )}
+      {propertyDeleteFeedback && (
+        <FeedbackMessage
+          message={propertyDeleteFeedback.message}
+          type={propertyDeleteFeedback.type}
+          className="mt-5"
+        />
+      )}
+
       <section className="mt-7 grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Properties" value={properties.length} detail="Active listings" />
+        <MetricCard label="Properties" value={totalProperties} detail="Active listings" />
         <MetricCard
           label="Room types"
-          value={properties.reduce((sum, property) => sum + property.rooms.length, 0)}
-          detail="Across your properties"
+          value={properties.reduce(
+            (sum, property) => sum + (property.roomCount ?? property.rooms.length),
+            0,
+          )}
+          detail="On this page"
         />
         <MetricCard label="Categories" value={categories.length} detail="Organize your stays" />
       </section>
@@ -431,37 +399,28 @@ export default function HostHomePage() {
         setSortBy={setSortBy}
         categories={categories}
         setCategories={setCategories}
+        propertyCategoryOptions={propertyCategoryOptions}
+        setPropertyCategoryOptions={setPropertyCategoryOptions}
+        propertyCategoryLoadError={propertyCategoryLoadError}
+        categoryDetails={categoryDetails}
+        setCategoryDetails={setCategoryDetails}
         properties={properties}
         setProperties={setProperties}
+        isLoadingProperties={isLoadingProperties}
+        propertiesLoadError={propertiesLoadError}
+        totalProperties={totalProperties}
         filteredProperties={filteredProperties}
         visibleProperties={visibleProperties}
         page={page}
         setPage={setPage}
         pageCount={pageCount}
-        expandedPropertyId={expandedPropertyId}
-        setExpandedPropertyId={setExpandedPropertyId}
-        openPropertyModal={openPropertyModal}
+        openPropertyDetails={openPropertyDetails}
         removeProperty={removeProperty}
-        roomForm={roomForm}
-        setRoomForm={setRoomForm}
-        roomFormErrors={roomFormErrors}
-        setRoomFormErrors={setRoomFormErrors}
-        editingRoomId={editingRoomId}
-        setEditingRoomId={setEditingRoomId}
-        updateRoomFormField={updateRoomFormField}
-        saveRoom={saveRoom}
-        startRoomEdit={startRoomEdit}
-        newCategory={newCategory}
-        setNewCategory={setNewCategory}
-        newCategoryError={newCategoryError}
-        setNewCategoryError={setNewCategoryError}
+        isCreatingCategory={isCreatingCategory}
         addCategory={addCategory}
         editingCategory={editingCategory}
         setEditingCategory={setEditingCategory}
-        categoryDraft={categoryDraft}
-        setCategoryDraft={setCategoryDraft}
-        categoryDraftError={categoryDraftError}
-        setCategoryDraftError={setCategoryDraftError}
+        isSavingCategory={isSavingCategory}
         saveCategory={saveCategory}
         setAvailabilityPropertyId={setAvailabilityPropertyId}
         setAvailabilityRoomId={setAvailabilityRoomId}
@@ -472,28 +431,22 @@ export default function HostHomePage() {
         calendarCells={calendarCells}
         unavailableDates={unavailableDates}
         toggleUnavailableDate={toggleUnavailableDate}
-        rateForm={rateForm}
-        setRateForm={setRateForm}
-        rateFieldErrors={rateFieldErrors}
-        setRateFieldErrors={setRateFieldErrors}
-        rateError={rateError}
-        setRateError={setRateError}
         savePeakRate={savePeakRate}
         visiblePeakRates={visiblePeakRates}
         setPeakRates={setPeakRates}
       />
-      {propertyModalOpen && (
-        <PropertyEditModal
-          editingPropertyId={editingPropertyId}
-          propertyForm={propertyForm}
-          setPropertyForm={setPropertyForm}
-          propertyFormErrors={propertyFormErrors}
-          categories={categories}
-          updatePropertyFormField={updatePropertyFormField}
-          saveProperty={saveProperty}
-          onClose={() => setPropertyModalOpen(false)}
-        />
-      )}
+      <DeletePropertyDialog
+        property={propertyToDelete}
+        isDeleting={isDeletingProperty}
+        error={propertyDeleteError}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingProperty) {
+            setPropertyToDelete(null)
+            setPropertyDeleteError("")
+          }
+        }}
+        onConfirm={confirmDeleteProperty}
+      />
     </main>
   )
 }

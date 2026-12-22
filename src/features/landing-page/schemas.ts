@@ -11,7 +11,7 @@ export const landingStaySchema = z.object({
 
 export const landingHomeSchema = z.object({
   popularPlacesToStay: landingStaySchema.array(),
-  nearbyStays: landingStaySchema.array(),
+  lowestPriceStays: landingStaySchema.array(),
   priceDrops: landingStaySchema.array(),
 })
 

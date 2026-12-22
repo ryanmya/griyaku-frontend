@@ -11,6 +11,14 @@ export type PeakRate = {
 
 export type ManagementTab = "properties" | "categories" | "availability"
 export type FieldErrors = Record<string, string>
+export type PrimaryCategory = "Villa" | "Apartment" | "House"
+export type CategoryDetails = {
+  id?: string
+  name: string
+  description: string
+  categoryType: PrimaryCategory
+  propertyCount?: number
+}
 export type RoomForm = { name: string; price: string; description: string }
 export type PropertyForm = {
   name: string

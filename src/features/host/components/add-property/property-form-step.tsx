@@ -1,45 +1,49 @@
-import type { IndonesianRegency } from "../../api"
-import { FieldWarning, LocationReferenceInput } from "./location-reference-input"
-import type { FieldErrors, PropertyDraft } from "./types"
-import { propertyCategories } from "./utils"
+import { useFormContext, useWatch } from "react-hook-form"
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import type { UserPropertyCategory } from "../../api/categories"
+import type { IndonesianRegency } from "@/lib/external-api/indonesian-regencies"
+import type { AddPropertyValues } from "../../schemas"
+import { LocationReferenceInput } from "./location-reference-input"
 
 type PropertyFormStepProps = {
-  property: PropertyDraft
+  categories: UserPropertyCategory[]
+  isLoadingCategories: boolean
+  categoriesError: string
+  onRetryCategories: () => void
   provinceQuery: string
   cityQuery: string
-  pictureNames: string[]
-  fieldErrors: FieldErrors
   provinces: string[]
   cities: IndonesianRegency[]
   isLoadingRegencies: boolean
   regenciesError: string
-  onPropertyFieldChange: (field: keyof PropertyDraft, value: string) => void
   onProvinceQueryChange: (query: string) => void
   onProvinceSelect: (province: string) => void
   onCityQueryChange: (query: string) => void
   onCitySelect: (city: string) => void
   onRetryRegencies: () => void
-  onPictureNamesChange: (names: string[]) => void
 }
 
 export function PropertyFormStep({
-  property,
+  categories,
+  isLoadingCategories,
+  categoriesError,
+  onRetryCategories,
   provinceQuery,
   cityQuery,
-  pictureNames,
-  fieldErrors,
   provinces,
   cities,
   isLoadingRegencies,
   regenciesError,
-  onPropertyFieldChange,
   onProvinceQueryChange,
   onProvinceSelect,
   onCityQueryChange,
   onCitySelect,
   onRetryRegencies,
-  onPictureNamesChange,
 }: PropertyFormStepProps) {
+  const { control, formState } = useFormContext<AddPropertyValues>()
+  const province = useWatch({ control, name: "province" })
+
   return (
     <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
       <div className="mb-5">
@@ -50,69 +54,152 @@ export function PropertyFormStep({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-          Property name
-          <input
-            autoFocus
-            required
-            value={property.name}
-            onChange={(event) => onPropertyFieldChange("name", event.target.value)}
-            placeholder="e.g. The Garden House"
-            aria-invalid={Boolean(fieldErrors.name)}
-            aria-describedby={fieldErrors.name ? "property-name-error" : undefined}
-            className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-          />
-          <FieldWarning id="property-name-error" message={fieldErrors.name} />
-        </label>
+        <FormField
+          control={control}
+          name="name"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Property name</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  autoFocus
+                  placeholder="e.g. The Garden House"
+                  className="h-11 rounded-xl bg-background px-3 text-sm"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-          Category
-          <select
-            required
-            value={property.category}
-            onChange={(event) => onPropertyFieldChange("category", event.target.value)}
-            aria-invalid={Boolean(fieldErrors.category)}
-            aria-describedby={fieldErrors.category ? "property-category-error" : undefined}
-            className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-          >
-            {propertyCategories.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </select>
-          <FieldWarning id="property-category-error" message={fieldErrors.category} />
-        </label>
+        <FormField
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Category</FormLabel>
+              <FormControl>
+                <select
+                  {...field}
+                  value={field.value ?? ""}
+                  disabled={
+                    isLoadingCategories || Boolean(categoriesError) || categories.length === 0
+                  }
+                  className="h-11 rounded-xl border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                >
+                  <option value="">
+                    {isLoadingCategories ? "Loading categories..." : "Select a category"}
+                  </option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name} - {category.categoryType}
+                    </option>
+                  ))}
+                </select>
+              </FormControl>
+              {categoriesError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center gap-3 text-sm text-destructive"
+                >
+                  <span>{categoriesError}</span>
+                  <button
+                    type="button"
+                    onClick={onRetryCategories}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {!isLoadingCategories && !categoriesError && categories.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Create a property category before adding a property.
+                </p>
+              )}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <label className="grid gap-1.5 text-sm font-medium">
-          Province
-          <LocationReferenceInput
-            id="property-province"
-            value={provinceQuery}
-            options={provinces}
-            placeholder="Type a province name"
-            disabled={isLoadingRegencies || Boolean(regenciesError)}
-            error={fieldErrors.province}
-            errorId="property-province-error"
-            onChange={onProvinceQueryChange}
-            onSelect={onProvinceSelect}
-          />
-          <FieldWarning id="property-province-error" message={fieldErrors.province} />
-        </label>
+        <FormField
+          control={control}
+          name="address"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Address</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  placeholder="Street address, building, or area"
+                  className="h-11 rounded-xl bg-background px-3 text-sm"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <label className="grid gap-1.5 text-sm font-medium">
-          City
-          <LocationReferenceInput
-            id="property-city"
-            value={cityQuery}
-            options={cities.map((city) => city.name_en)}
-            placeholder={property.province ? "Type a city name" : "Type a province first"}
-            disabled={!property.province || isLoadingRegencies || Boolean(regenciesError)}
-            error={fieldErrors.city}
-            errorId="property-city-error"
-            onChange={onCityQueryChange}
-            onSelect={onCitySelect}
-          />
-          <FieldWarning id="property-city-error" message={fieldErrors.city} />
-        </label>
+        <FormField
+          control={control}
+          name="province"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel htmlFor="property-province">Province</FormLabel>
+              <LocationReferenceInput
+                id="property-province"
+                value={provinceQuery}
+                options={provinces}
+                placeholder="Type a province name"
+                disabled={isLoadingRegencies || Boolean(regenciesError)}
+                error={Boolean(formState.errors.province)}
+                errorId="property-province-error"
+                inputRef={field.ref}
+                onBlur={field.onBlur}
+                onChange={(query) => {
+                  field.onChange("")
+                  onProvinceQueryChange(query)
+                }}
+                onSelect={(value) => {
+                  field.onChange(value)
+                  onProvinceSelect(value)
+                }}
+              />
+              <FormMessage id="property-province-error" />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={control}
+          name="city"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel htmlFor="property-city">City</FormLabel>
+              <LocationReferenceInput
+                id="property-city"
+                value={cityQuery}
+                options={cities.map((city) => city.name_en)}
+                placeholder={province ? "Type a city name" : "Type a province first"}
+                disabled={!province || isLoadingRegencies || Boolean(regenciesError)}
+                error={Boolean(formState.errors.city)}
+                errorId="property-city-error"
+                inputRef={field.ref}
+                onBlur={field.onBlur}
+                onChange={(query) => {
+                  field.onChange("")
+                  onCityQueryChange(query)
+                }}
+                onSelect={(value) => {
+                  field.onChange(value)
+                  onCitySelect(value)
+                }}
+              />
+              <FormMessage id="property-city-error" />
+            </FormItem>
+          )}
+        />
 
         {isLoadingRegencies && (
           <p className="text-xs font-normal text-muted-foreground sm:col-span-2">
@@ -135,72 +222,50 @@ export function PropertyFormStep({
           </div>
         )}
 
-        <label className="grid gap-1.5 text-sm font-medium">
-          Longitude
-          <input
-            type="number"
-            readOnly
-            required
-            value={property.longitude}
-            placeholder="Filled from selected city"
-            aria-readonly="true"
-            aria-invalid={Boolean(fieldErrors.longitude)}
-            aria-describedby={fieldErrors.longitude ? "property-longitude-error" : undefined}
-            className="h-11 rounded-xl border border-input bg-muted px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-          />
-          <FieldWarning id="property-longitude-error" message={fieldErrors.longitude} />
-        </label>
+        <FormField
+          control={control}
+          name="description"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Description</FormLabel>
+              <FormControl>
+                <textarea
+                  {...field}
+                  rows={4}
+                  placeholder="Describe the property, its location, and what makes it special."
+                  className="resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <label className="grid gap-1.5 text-sm font-medium">
-          Latitude
-          <input
-            type="number"
-            readOnly
-            required
-            value={property.latitude}
-            placeholder="Filled from selected city"
-            aria-readonly="true"
-            aria-invalid={Boolean(fieldErrors.latitude)}
-            aria-describedby={fieldErrors.latitude ? "property-latitude-error" : undefined}
-            className="h-11 rounded-xl border border-input bg-muted px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-          />
-          <FieldWarning id="property-latitude-error" message={fieldErrors.latitude} />
-        </label>
-
-        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-          Description
-          <textarea
-            required
-            rows={4}
-            value={property.description}
-            onChange={(event) => onPropertyFieldChange("description", event.target.value)}
-            placeholder="Describe the property, its location, and what makes it special."
-            aria-invalid={Boolean(fieldErrors.description)}
-            aria-describedby={fieldErrors.description ? "property-description-error" : undefined}
-            className="resize-y rounded-xl border border-input bg-background px-3 py-2 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-          />
-          <FieldWarning id="property-description-error" message={fieldErrors.description} />
-        </label>
-
-        <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-          Property pictures
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(event) =>
-              onPictureNamesChange(
-                Array.from(event.currentTarget.files ?? []).map((file) => file.name),
-              )
-            }
-            className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
-          />
-          <span className="text-xs font-normal text-muted-foreground">
-            {pictureNames.length > 0
-              ? `${pictureNames.length} picture${pictureNames.length === 1 ? "" : "s"} selected`
-              : "You can select multiple images."}
-          </span>
-        </label>
+        <FormField
+          control={control}
+          name="pictureFiles"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Property pictures (max 3)</FormLabel>
+              <FormControl>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onBlur={field.onBlur}
+                  onChange={(event) => field.onChange(Array.from(event.currentTarget.files ?? []))}
+                  className="h-auto min-h-11 rounded-xl bg-background px-3 py-1.5"
+                />
+              </FormControl>
+              <p className="text-xs font-normal text-muted-foreground">
+                {field.value.length > 0
+                  ? `${field.value.length} of 3 pictures selected`
+                  : "Select up to 3 images."}
+              </p>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
       </div>
     </section>
   )

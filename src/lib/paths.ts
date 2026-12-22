@@ -2,6 +2,7 @@ export const paths = {
   home: "/",
   hostHome: "/host",
   hostAddProperty: "/host/properties/new",
+  hostPropertyDetails: "/host/details/:propertyId",
   profile: "/profile",
   login: "/login",
   hostLogin: "/login-host",
