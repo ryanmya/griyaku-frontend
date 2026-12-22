@@ -52,7 +52,7 @@ const stays: LandingStay[] = [
 ]
 
 export const landingHomeMockData: LandingHome = {
-  popularPlacesToStay: stays.slice(0, 4),
-  nearbyStays: stays,
+  popularPlacesToStay: stays.slice(0, 8),
+  lowestPriceStays: [...stays].sort((first, second) => first.price - second.price),
   priceDrops: [...stays].sort((first, second) => first.price - second.price),
 }

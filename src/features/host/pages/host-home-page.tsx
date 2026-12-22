@@ -181,7 +181,7 @@ export default function HostHomePage() {
       const id = await createCategory({
         categoryType: values.primaryCategory,
         name: values.name,
-        ...(values.description ? { description: values.description } : {}),
+        description: values.description,
       })
       setCategories((current) => [...current, values.name])
       setCategoryDetails((current) => ({

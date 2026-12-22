@@ -16,7 +16,9 @@ export const categoryTypeValues: Record<PrimaryCategory, ApiCategoryType> = {
   House: "HOUSE",
 }
 
-export type CreateCategoryPayload = Pick<CategoryDetails, "categoryType" | "name"> & {
+export type CreateCategoryPayload =  {
+  name: string
+  categoryType: PrimaryCategory
   description?: string
 }
 

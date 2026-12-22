@@ -530,32 +530,15 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-3 sm:px-6 lg:px-8">
-        <section
-          aria-label="Promotions"
-          className="rounded-[22px] bg-primary px-3.5 py-3.5 sm:px-5 sm:py-4"
-        >
-          <p className="mb-2 text-[9px] font-bold tracking-[0.12em]">PROMO · 1/3</p>
-          <h1 className="max-w-sm text-[17px] leading-[1.13] font-bold tracking-tight sm:text-xl">
-            Year-end getaway? Compare prices by date.
-          </h1>
-        </section>
-
         <StayCarousel
           title="Popular Places to Stay"
           items={data.popularPlacesToStay}
           size="small"
         />
-        <StayCarousel title="Nearby Stays" items={data.nearbyStays} size="large" />
         <StayCarousel title="Price Drops" items={data.priceDrops} size="large" />
+        <StayCarousel title="Lowest Price Stays" items={data.lowestPriceStays} size="large" />
+        
       </main>
-
-      <button
-        type="button"
-        className="fixed bottom-[76px] left-1/2 z-20 inline-flex h-9 -translate-x-1/2 items-center gap-2 rounded-full bg-secondary px-4 text-[11px] font-semibold text-secondary-foreground shadow-lg transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Map
-        <Icon name="map" className="size-4" />
-      </button>
     </div>
   )
 }

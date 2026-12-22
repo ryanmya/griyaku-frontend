@@ -4,8 +4,18 @@ import { Link, Navigate, useNavigate } from "react-router"
 import { FieldErrorMessage } from "@/components/feedback/field-error-message"
 import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import type { FeedbackMessageType } from "@/components/feedback/feedback-status-message"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
 import { changePassword, signOut } from "@/features/auth/api"
 import { editProfile } from "@/features/profiles/api"
+import { useProfileForm } from "@/features/profiles/hooks/use-profile-form"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
 
@@ -25,8 +35,6 @@ export default function ProfilePage() {
     message: string
     type: FeedbackMessageType
   } | null>(null)
-  const [profileNameError, setProfileNameError] = useState("")
-  const [profileEmailError, setProfileEmailError] = useState("")
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [passwordFeedback, setPasswordFeedback] = useState<{
@@ -37,8 +45,10 @@ export default function ProfilePage() {
     newPassword?: string
     retypeNewPassword?: string
   }>({})
-  const [name, setName] = useState(user?.name ?? "")
-  const [email, setEmail] = useState(user?.email ?? "")
+  const profileForm = useProfileForm({
+    name: user?.name ?? "",
+    email: user?.email ?? "",
+  })
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState("")
@@ -96,13 +106,11 @@ export default function ProfilePage() {
   }
 
   const toggleEditor = () => {
+    profileForm.reset({ name: user.name, email: user.email })
+
     if (isEditing) {
-      setName(user.name)
-      setEmail(user.email)
       setAvatarFile(null)
       setProfileFeedback(null)
-      setProfileNameError("")
-      setProfileEmailError("")
       setNewPassword("")
       setRetypeNewPassword("")
       setPasswordFieldErrors({})
@@ -182,141 +190,139 @@ export default function ProfilePage() {
         </div>
 
         {isEditing && (
-          <form
-            noValidate
-            className="mt-8 space-y-5 border-t border-border pt-6"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              setProfileFeedback(null)
+          <Form {...profileForm}>
+            <form
+              noValidate
+              className="mt-8 space-y-5 border-t border-border pt-6"
+              onSubmit={profileForm.handleSubmit(async ({ name, email }) => {
+                setProfileFeedback(null)
 
-              const profileName = name.trim()
-              if (!profileName) {
-                setProfileNameError("Name is required.")
-                return
-              }
-              setProfileNameError("")
+                const profileName = name
+                const profileEmail = email
+                const emailChanged = profileEmail !== user.email
 
-              const profileEmail = email.trim()
-              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail)) {
-                setProfileEmailError("Enter a valid email address.")
-                return
-              }
-              setProfileEmailError("")
-              const emailChanged = profileEmail !== user.email
-
-              setIsSavingProfile(true)
-              try {
-                const response = await editProfile({
-                  name: profileName,
-                  email: profileEmail,
-                  profilePicture: avatarFile ?? undefined,
-                })
-                setUser({
-                  ...user,
-                  name: profileName,
-                })
-                setName(profileName)
-                setEmail(profileEmail)
-                setProfileFeedback({
-                  message: emailChanged
-                    ? `${response.data.message || "Profile updated successfully."} Verify your new email address to finish changing it.`
-                    : response.data.message || "Profile updated successfully.",
-                  type: "success",
-                })
-              } catch (error: unknown) {
-                const errorMessage = axios.isAxiosError<{ message?: string }>(error)
-                  ? error.response?.data?.message
-                  : undefined
-                setProfileFeedback({
-                  message: errorMessage || "Unable to update profile. Please try again.",
-                  type: "error",
-                })
-              } finally {
-                setIsSavingProfile(false)
-              }
-            }}
-          >
-            {profileFeedback && (
-              <FeedbackMessage
-                message={profileFeedback.message}
-                type={profileFeedback.type}
-              />
-            )}
-            <label className="grid gap-2 text-sm font-medium">
-              Name
-              <input
-                type="text"
-                value={name}
-                required
-                aria-invalid={Boolean(profileNameError)}
-                aria-describedby={profileNameError ? "profile-name-error" : undefined}
-                disabled={isSavingProfile}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setProfileFeedback(null)
-                  setProfileNameError("")
-                }}
-                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-              />
-              <FieldErrorMessage id="profile-name-error" message={profileNameError} />
-            </label>
-
-            <label className="grid gap-2 text-sm font-medium">
-              Email
-              <input
-                type="email"
-                autoComplete="email"
-                value={email}
-                required
-                aria-invalid={Boolean(profileEmailError)}
-                aria-describedby={profileEmailError ? "profile-email-error" : undefined}
-                disabled={isSavingProfile}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  setProfileFeedback(null)
-                  setProfileEmailError("")
-                }}
-                className="h-11 rounded-xl border border-input bg-background px-3 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
-              />
-              <FieldErrorMessage id="profile-email-error" message={profileEmailError} />
-            </label>
-
-            <label className="grid gap-2 text-sm font-medium">
-              Profile photo
-              <input
-                type="file"
-                accept="image/*"
-                disabled={isSavingProfile}
-                onChange={(event) =>
-                  handleProfilePictureChange(event.target.files?.[0] ?? null, event.target)
+                setIsSavingProfile(true)
+                try {
+                  const response = await editProfile({
+                    name: profileName,
+                    email: profileEmail,
+                    profilePicture: avatarFile ?? undefined,
+                  })
+                  setUser({
+                    ...user,
+                    ...response.data.data,
+                    name: profileName,
+                    email: profileEmail,
+                  })
+                  profileForm.reset({ name: profileName, email: profileEmail })
+                  setProfileFeedback({
+                    message: emailChanged
+                      ? `${response.data.message || "Profile updated successfully."} Verify your new email address to finish changing it.`
+                      : response.data.message || "Profile updated successfully.",
+                    type: "success",
+                  })
+                } catch (error: unknown) {
+                  const errorMessage = axios.isAxiosError<{ message?: string }>(error)
+                    ? error.response?.data?.message
+                    : undefined
+                  setProfileFeedback({
+                    message: errorMessage || "Unable to update profile. Please try again.",
+                    type: "error",
+                  })
+                } finally {
+                  setIsSavingProfile(false)
                 }
-                className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
-              />
-            </label>
-            <p className="text-sm text-muted-foreground">Maximum profile picture size: 1 MB.</p>
-
-            <button
-              type="button"
-              disabled={isSavingProfile}
-              onClick={() => {
-                setPasswordFeedback(null)
-                setIsPasswordModalOpen(true)
-              }}
-              className="block text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+              })}
             >
-              Change password
-            </button>
+              {profileFeedback && (
+                <FeedbackMessage message={profileFeedback.message} type={profileFeedback.type} />
+              )}
+              <FormField
+                control={profileForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem className="gap-2 text-sm font-medium">
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="text"
+                        required
+                        disabled={isSavingProfile}
+                        onChange={(event) => {
+                          field.onChange(event)
+                          setProfileFeedback(null)
+                        }}
+                        className="h-11 rounded-xl bg-background px-3 text-sm font-normal"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-            <div className="border-t border-border pt-5">
+              <FormField
+                control={profileForm.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem className="gap-2 text-sm font-medium">
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="email"
+                        autoComplete="email"
+                        required
+                        disabled={isSavingProfile}
+                        onChange={(event) => {
+                          field.onChange(event)
+                          setProfileFeedback(null)
+                        }}
+                        className="h-11 rounded-xl bg-background px-3 text-sm font-normal"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <label className="grid gap-2 text-sm font-medium">
+                Profile photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isSavingProfile}
+                  onChange={(event) =>
+                    handleProfilePictureChange(event.target.files?.[0] ?? null, event.target)
+                  }
+                  className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                />
+              </label>
+              <p className="text-sm text-muted-foreground">Maximum profile picture size: 1 MB.</p>
+
               <button
-                type="submit"
+                type="button"
                 disabled={isSavingProfile}
-                className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => {
+                  setPasswordFeedback(null)
+                  setIsPasswordModalOpen(true)
+                }}
+                className="block text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSavingProfile ? "Saving..." : "Save changes"}
+                Change password
               </button>
-            </div>
-          </form>
+
+              <div className="border-t border-border pt-5">
+                <button
+                  type="submit"
+                  disabled={isSavingProfile}
+                  className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSavingProfile ? "Saving..." : "Save changes"}
+                </button>
+              </div>
+            </form>
+          </Form>
         )}
 
         {isPasswordModalOpen && (
@@ -418,9 +424,7 @@ export default function ProfilePage() {
                     required
                     aria-invalid={Boolean(passwordFieldErrors.retypeNewPassword)}
                     aria-describedby={
-                      passwordFieldErrors.retypeNewPassword
-                        ? "retype-password-error"
-                        : undefined
+                      passwordFieldErrors.retypeNewPassword ? "retype-password-error" : undefined
                     }
                     onChange={(event) => {
                       setRetypeNewPassword(event.target.value)
@@ -459,9 +463,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {signOutError && (
-          <FeedbackMessage message={signOutError} type="error" className="mt-4" />
-        )}
+        {signOutError && <FeedbackMessage message={signOutError} type="error" className="mt-4" />}
 
         <div className="mt-8 flex justify-end">
           <Link

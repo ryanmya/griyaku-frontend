@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client"
+import type { AuthUser } from "@/lib/auth"
 
 export type EditProfilePayload = {
   name: string
@@ -8,6 +9,7 @@ export type EditProfilePayload = {
 
 export type EditProfileResponse = {
   message?: string
+  data?: Partial<AuthUser>
 }
 
 export async function editProfile(payload: EditProfilePayload) {
