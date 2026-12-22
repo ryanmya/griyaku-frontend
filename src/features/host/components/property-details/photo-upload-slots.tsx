@@ -6,12 +6,14 @@ export function PhotoUploadSlots({
   maxFiles,
   existingCount,
   onChange,
+  disabled = false,
 }: {
   title: string
   files: (File | null)[]
   maxFiles: number
   existingCount: number
   onChange: (index: number, file: File | null) => void
+  disabled?: boolean
 }) {
   const pendingCount = files.filter((file) => file !== null).length
   const availableSlots = Math.max(0, maxFiles - existingCount)
@@ -30,6 +32,7 @@ export function PhotoUploadSlots({
               onChange={(nextFile) => onChange(index, nextFile)}
               accept={["image/jpeg", "image/png"]}
               hint="JPG, JPEG, atau PNG"
+              disabled={disabled}
             />
           </div>
         ))

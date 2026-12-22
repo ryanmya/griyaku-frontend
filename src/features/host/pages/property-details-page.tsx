@@ -5,7 +5,7 @@ import { useAuthStore } from "@/lib/auth"
 import { paths } from "@/lib/paths"
 import { PropertyDetailsForm } from "../components/property-details/property-details-form"
 import { PropertyPhotosSection } from "../components/property-details/property-photos-section"
-import { PropertyRoomsSection } from "../components/property-details/property-rooms-section"
+import { PropertyRoomsSection } from "../components/property-details/rooms/property-rooms-section"
 import { usePropertyDetailsEditor } from "../hooks/use-property-details-editor"
 
 const categoryTypeLabels = {

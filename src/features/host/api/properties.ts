@@ -23,6 +23,33 @@ export type CreatePropertyRoomsPayload = {
   }[]
 }
 
+export type AddRoomToPropertyPayload = {
+  name: string
+  description: string | null
+  basePrice: number
+  capacity: number
+  roomPictures: File[]
+}
+
+export type UpdateRoomPayload = AddRoomToPropertyPayload & {
+  id: string
+  pictureIdsToDelete?: string[]
+}
+
+export type UpdatePropertyPayload = {
+  id: string
+  categoryId: string
+  name: string
+  description: string
+  province: string
+  city: string
+  address: string
+  latitude: string
+  longitude: string
+  pictureIdsToDelete: string[]
+  propertyPictures: File[]
+}
+
 const hostPropertiesResponseSchema = z.object({
   properties: z.array(
     z.object({
@@ -45,6 +72,22 @@ const hostPropertiesResponseSchema = z.object({
     total: z.number(),
     totalPages: z.number(),
   }),
+})
+
+const hostRoomDetailsSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  basePrice: z.coerce.number().finite(),
+  capacity: z.coerce.number().int().positive(),
+  pictures: z
+    .array(
+      z.object({
+        id: z.string(),
+        pictureUrl: z.string(),
+      }),
+    )
+    .default([]),
 })
 
 const hostPropertyDetailsSchema = z.object({
@@ -72,28 +115,11 @@ const hostPropertyDetailsSchema = z.object({
       }),
     )
     .default([]),
-  rooms: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        description: z.string().nullable().optional(),
-        basePrice: z.coerce.number().finite(),
-        capacity: z.coerce.number().int().positive(),
-        pictures: z
-          .array(
-            z.object({
-              id: z.string(),
-              pictureUrl: z.string(),
-            }),
-          )
-          .default([]),
-      }),
-    )
-    .default([]),
+  rooms: z.array(hostRoomDetailsSchema).default([]),
 })
 
 export type HostPropertyDetails = z.infer<typeof hostPropertyDetailsSchema>
+export type HostRoomDetails = HostPropertyDetails["rooms"][number]
 
 export async function getHostProperties(page: number, signal?: AbortSignal) {
   const response = await apiClient.get("/api/properties-rooms", {
@@ -141,6 +167,91 @@ export async function getHostPropertyDetails(id: string, signal?: AbortSignal) {
   }
 
   return result.data
+}
+
+export async function updatePropertyDetails(payload: UpdatePropertyPayload) {
+  const formData = new FormData()
+  formData.append("id", payload.id)
+  formData.append("categoryId", payload.categoryId)
+  formData.append("name", payload.name)
+  formData.append("description", payload.description)
+  formData.append("province", payload.province)
+  formData.append("city", payload.city)
+  formData.append("address", payload.address)
+  formData.append("latitude", payload.latitude)
+  formData.append("longitude", payload.longitude)
+  if (payload.pictureIdsToDelete.length > 0) {
+    formData.append("pictureIdsToDelete", JSON.stringify(payload.pictureIdsToDelete))
+  }
+  payload.propertyPictures.forEach((file) => formData.append("propertyPictures", file))
+
+  await apiClient.patch("/api/properties/edit", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+}
+
+export async function deletePropertyFromHost(propertyId: string): Promise<string> {
+  const response = await apiClient.delete<{ message?: string }>(
+    `/api/properties/delete/${encodeURIComponent(propertyId)}`,
+  )
+  console.log("Delete property response:", response.data)
+  return response.data.message ?? "Property deleted."
+}
+
+export async function addRoomToProperty(propertyId: string, payload: AddRoomToPropertyPayload) {
+  const formData = new FormData()
+  formData.append("name", payload.name)
+  if (payload.description !== null) {
+    formData.append("description", payload.description)
+  }
+  formData.append("basePrice", String(payload.basePrice))
+  formData.append("capacity", String(payload.capacity))
+  payload.roomPictures.forEach((file) => formData.append("roomPictures[0]", file))
+
+  const response = await apiClient.post<{ data?: unknown }>(
+    `/api/rooms/add/${encodeURIComponent(propertyId)}`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  )
+  const result = hostRoomDetailsSchema.safeParse(response.data.data)
+
+  if (!result.success) {
+    throw new Error("The room response has an unexpected format.")
+  }
+
+  return result.data
+}
+
+export async function updateRoomInProperty(propertyId: string, payload: UpdateRoomPayload) {
+  const formData = new FormData()
+  formData.append("id", payload.id)
+  formData.append("name", payload.name)
+  if (payload.description !== null) {
+    formData.append("description", payload.description)
+  }
+  formData.append("basePrice", String(payload.basePrice))
+  formData.append("capacity", String(payload.capacity))
+  if (payload.pictureIdsToDelete && payload.pictureIdsToDelete.length > 0) {
+    formData.append("pictureIdsToDelete", JSON.stringify(payload.pictureIdsToDelete))
+  }
+  payload.roomPictures.forEach((file) => formData.append("roomPictures[0]", file))
+
+  const response = await apiClient.patch<{ data?: unknown }>(
+    `/api/rooms/edit/${encodeURIComponent(propertyId)}`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  )
+  const result = hostRoomDetailsSchema.safeParse(response.data.data)
+
+  if (!result.success) {
+    throw new Error("The updated room response has an unexpected format.")
+  }
+
+  return result.data
+}
+
+export async function deleteRoomFromProperty(roomId: string) {
+  await apiClient.delete(`/api/rooms/delete/${encodeURIComponent(roomId)}`)
 }
 
 export async function createPropertyRooms(payload: CreatePropertyRoomsPayload) {

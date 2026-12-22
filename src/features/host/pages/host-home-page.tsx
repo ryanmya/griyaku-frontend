@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate } from "react-router"
 import GriyaLoader from "@/components/shared/griya-loader"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import { paths } from "@/lib/paths"
 import { useAuthStore } from "@/lib/auth"
 import { getErrorMessage } from "@/lib/api-client"
@@ -10,9 +11,10 @@ import {
   updateCategory,
   type UserPropertyCategory,
 } from "../api/categories"
-import { getHostProperties } from "../api/properties"
+import { deletePropertyFromHost, getHostProperties } from "../api/properties"
 import type { HostProperty } from "../types"
 import { HostHomeManagement } from "../components/host-home/host-home-management"
+import { DeletePropertyDialog } from "../components/host-home/delete-property-dialog"
 import { MetricCard } from "../components/host-home/property-card"
 import type { CategoryDetails, ManagementTab, PeakRate } from "../components/host-home/types"
 import type { CategoryEditValues, CategoryValues, SeasonalRateValues } from "../schemas"
@@ -44,6 +46,13 @@ export default function HostHomePage() {
     const navigationState = location.state as { propertyCreationError?: string } | null
     return navigationState?.propertyCreationError ?? ""
   })
+  const [propertyDeleteFeedback, setPropertyDeleteFeedback] = useState<{
+    message: string
+    type: "success" | "error"
+  } | null>(null)
+  const [propertyToDelete, setPropertyToDelete] = useState<HostProperty | null>(null)
+  const [isDeletingProperty, setIsDeletingProperty] = useState(false)
+  const [propertyDeleteError, setPropertyDeleteError] = useState("")
   const [isCreatingCategory, setIsCreatingCategory] = useState(false)
   const [categoryDetails, setCategoryDetails] = useState<Record<string, CategoryDetails>>({})
   const [editingCategory, setEditingCategory] = useState<string | null>(null)
@@ -165,13 +174,41 @@ export default function HostHomePage() {
   }
 
   const removeProperty = (property: HostProperty) => {
-    if (!window.confirm(`Remove "${property.name}" from your properties?`)) return
-    const remaining = properties.filter((item) => item.id !== property.id)
-    setProperties(remaining)
-    if (availabilityPropertyId === property.id) {
-      const nextProperty = remaining[0]
-      setAvailabilityPropertyId(nextProperty?.id ?? "")
-      setAvailabilityRoomId(nextProperty?.rooms[0]?.id ?? "")
+    setPropertyDeleteFeedback(null)
+    setPropertyDeleteError("")
+    setPropertyToDelete(property)
+  }
+
+  const confirmDeleteProperty = async () => {
+    const property = propertyToDelete
+    if (!property || isDeletingProperty) return
+
+    if (!property.apiId) {
+      setPropertyDeleteError("This property cannot be deleted because its ID is unavailable.")
+      return
+    }
+
+    setIsDeletingProperty(true)
+    setPropertyDeleteError("")
+    try {
+      const response = await deletePropertyFromHost(property.apiId)
+      const remaining = properties.filter((item) => item.id !== property.id)
+      setProperties(remaining)
+      setTotalProperties((current) => Math.max(0, current - 1))
+      if (availabilityPropertyId === property.id) {
+        const nextProperty = remaining[0]
+        setAvailabilityPropertyId(nextProperty?.id ?? "")
+        setAvailabilityRoomId(nextProperty?.rooms[0]?.id ?? "")
+      }
+      if (remaining.length === 0 && page > 1) {
+        setPage((current) => current - 1)
+      }
+      setPropertyDeleteFeedback({ message: response, type: "success" })
+      setPropertyToDelete(null)
+    } catch (error: unknown) {
+      setPropertyDeleteError(getErrorMessage(error, "Unable to delete property."))
+    } finally {
+      setIsDeletingProperty(false)
     }
   }
 
@@ -330,6 +367,13 @@ export default function HostHomePage() {
           Property creation failed: {propertyCreationError}
         </p>
       )}
+      {propertyDeleteFeedback && (
+        <FeedbackMessage
+          message={propertyDeleteFeedback.message}
+          type={propertyDeleteFeedback.type}
+          className="mt-5"
+        />
+      )}
 
       <section className="mt-7 grid gap-3 sm:grid-cols-3">
         <MetricCard label="Properties" value={totalProperties} detail="Active listings" />
@@ -390,6 +434,18 @@ export default function HostHomePage() {
         savePeakRate={savePeakRate}
         visiblePeakRates={visiblePeakRates}
         setPeakRates={setPeakRates}
+      />
+      <DeletePropertyDialog
+        property={propertyToDelete}
+        isDeleting={isDeletingProperty}
+        error={propertyDeleteError}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingProperty) {
+            setPropertyToDelete(null)
+            setPropertyDeleteError("")
+          }
+        }}
+        onConfirm={confirmDeleteProperty}
       />
     </main>
   )

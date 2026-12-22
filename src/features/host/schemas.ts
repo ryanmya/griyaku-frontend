@@ -17,9 +17,7 @@ export const addPropertySchema = z.object({
     .string()
     .min(1, "Choose a city to set its coordinates.")
     .refine((value) => Number.isFinite(Number(value)), "Choose a valid city."),
-  pictureFiles: z
-    .array(z.instanceof(File))
-    .max(3, "Choose no more than 3 property pictures."),
+  pictureFiles: z.array(z.instanceof(File)).max(3, "Choose no more than 3 property pictures."),
   rooms: z
     .array(
       z.object({
@@ -69,19 +67,25 @@ export const propertyDetailsEditSchema = z.object({
 export type PropertyDetailsEditValues = z.infer<typeof propertyDetailsEditSchema>
 
 export const roomDetailsEditSchema = z.object({
-  name: requiredText("Room name is required."),
-  description: z.string(),
+  name: requiredText("Room name is required.").max(
+    255,
+    "Room name must be at most 255 characters long.",
+  ),
+  description: z.string().trim(),
   basePrice: z
     .string()
     .min(1, "Price is required.")
     .refine((value) => Number.isFinite(Number(value)) && Number(value) > 0, {
       message: "Enter a price greater than 0.",
+    })
+    .refine((value) => Number(value) <= 9_999_999_999.99, {
+      message: "Room base price is too large.",
     }),
   capacity: z
     .string()
     .min(1, "Capacity is required.")
     .refine((value) => Number.isInteger(Number(value)) && Number(value) >= 1, {
-      message: "Enter capacity of 1 or more.",
+      message: "Room capacity must be a positive integer.",
     }),
 })
 export type RoomDetailsEditValues = z.infer<typeof roomDetailsEditSchema>

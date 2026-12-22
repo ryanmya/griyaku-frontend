@@ -7,6 +7,8 @@ export function usePropertyDetailsEditor(propertyId?: string) {
     propertyEditor.property?.rooms ?? [],
     propertyEditor.propertyLoadKey,
     propertyEditor.removeRoom,
+    propertyEditor.addRoom,
+    propertyEditor.updateRoom,
   )
 
   return { ...propertyEditor, ...roomEditor }

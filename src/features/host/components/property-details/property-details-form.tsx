@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { FeedbackMessage } from "@/components/feedback/feedback-message"
 import {
   Form,
   FormControl,
@@ -12,7 +13,7 @@ import type { PropertyDetailsEditor } from "../../hooks/use-property-details-edi
 import { LocationReferenceInput } from "../add-property/location-reference-input"
 
 export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor }) {
-  const { form, categoryData, locationData } = editor
+  const { form, categoryData, locationData, isSavingProperty } = editor
 
   return (
     <section className="rounded-3xl border border-border bg-card p-5 sm:p-7">
@@ -24,7 +25,12 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
       </div>
 
       <Form {...form}>
-        <form noValidate className="space-y-5" onSubmit={(event) => event.preventDefault()}>
+        <form
+          noValidate
+          className="space-y-5"
+          onSubmit={editor.savePropertyChanges}
+          onChange={editor.clearPropertySaveFeedback}
+        >
           <FormField
             control={form.control}
             name="name"
@@ -35,6 +41,7 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                   <Input
                     {...field}
                     placeholder="Property name"
+                    disabled={isSavingProperty}
                     className="h-11 rounded-xl bg-background px-3 text-sm"
                   />
                 </FormControl>
@@ -55,7 +62,8 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                     disabled={
                       categoryData.isLoadingCategories ||
                       Boolean(categoryData.categoryLoadError) ||
-                      categoryData.categories.length === 0
+                      categoryData.categories.length === 0 ||
+                      isSavingProperty
                     }
                     className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-80 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                   >
@@ -101,6 +109,7 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                     {...field}
                     rows={4}
                     placeholder="Describe what makes this property special."
+                    disabled={isSavingProperty}
                     className="w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                   />
                 </FormControl>
@@ -122,7 +131,9 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                       options={locationData.provinces}
                       placeholder="Type a province name"
                       disabled={
-                        locationData.isLoadingRegencies || Boolean(locationData.regenciesError)
+                        isSavingProperty ||
+                        locationData.isLoadingRegencies ||
+                        Boolean(locationData.regenciesError)
                       }
                       error={Boolean(form.formState.errors.province)}
                       errorId="property-province-error"
@@ -163,6 +174,7 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                         locationData.province ? "Type a city name" : "Choose a province first"
                       }
                       disabled={
+                        isSavingProperty ||
                         !locationData.province ||
                         locationData.isLoadingRegencies ||
                         Boolean(locationData.regenciesError)
@@ -218,6 +230,7 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
                   <Input
                     {...field}
                     placeholder="Full property address"
+                    disabled={isSavingProperty}
                     className="h-11 rounded-xl bg-background px-3 text-sm"
                   />
                 </FormControl>
@@ -225,17 +238,15 @@ export function PropertyDetailsForm({ editor }: { editor: PropertyDetailsEditor 
               </FormItem>
             )}
           />
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4">
-            <p className="text-sm font-semibold">Saving is not available yet</p>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              The edit form is ready, but the update endpoint and request format have not been
-              confirmed. Property and room photo changes are previews only and will not be sent to
-              the server yet.
-            </p>
-          </div>
+          {editor.propertySaveError && (
+            <FeedbackMessage message={editor.propertySaveError} type="error" />
+          )}
+          {editor.propertySaveSuccess && (
+            <FeedbackMessage message="Property changes saved." type="success" />
+          )}
           <div className="flex justify-end">
-            <Button type="submit" disabled>
-              Save changes
+            <Button type="submit" disabled={isSavingProperty}>
+              {isSavingProperty ? "Saving..." : "Save changes"}
             </Button>
           </div>
         </form>

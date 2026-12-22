@@ -68,6 +68,7 @@ export function PropertyPhotosSection({
               size="sm"
               variant="outline"
               onClick={editor.removeActivePropertyPicture}
+              disabled={editor.isSavingProperty}
               className="absolute top-4 right-4 border-destructive/30 bg-white text-destructive shadow-md hover:bg-white/90 hover:text-destructive"
             >
               Remove photo
@@ -87,6 +88,7 @@ export function PropertyPhotosSection({
           files={editor.newPropertyPhotoFiles}
           maxFiles={3}
           existingCount={editor.propertyPictures.length}
+          disabled={editor.isSavingProperty}
           onChange={(index, file) =>
             editor.setNewPropertyPhotoFiles((current) =>
               current.map((item, slot) => (slot === index ? file : item)),
